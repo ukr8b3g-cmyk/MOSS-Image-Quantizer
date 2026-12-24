@@ -103,6 +103,23 @@ class Jobs(unittest.TestCase):
         t.update(['wait',0,5,'11500'])
         self.assertIsNone(t.snapshot()['remaining'])
 
+    def test_live_tab_renews_idle_timeout_without_polling(self):
+        handler=MagicMock()
+        handler.wfile.write.side_effect=[None,None,BrokenPipeError()]
+        with patch.object(app,'last',0),patch.object(app,'time') as clock:
+            clock.monotonic.side_effect=[20,40]
+            app.Handler.keep_open(handler)
+            self.assertEqual(app.last,40)
+            self.assertEqual(clock.sleep.call_count,2)
+
+    def test_balanced_progress_omits_unneeded_scan(self):
+        c=normalize(dict(self.c,action='save',modes=['balanced']))
+        for strategy in ('base','sft','sensitivity'):
+            progress=Progress(c,plan(c))
+            progress.update(['profile',1,1,strategy])
+            self.assertEqual(any(task[0]=='rank' for task in progress.tasks),strategy=='sensitivity')
+            self.assertEqual(progress.total,sum(task[2] for task in progress.tasks))
+
     def test_header_layers(self):
         result=analyze(self.c['source'])
         self.assertEqual(result['counts'],{'BF16':168})
@@ -159,11 +176,16 @@ class Jobs(unittest.TestCase):
                 worker.run_job({'action':action},self.root)
         self.assertEqual(list(self.dest.iterdir()),[])
 
-    def exercise_worker(self,mode='hq',failure=False):
-        c=normalize(dict(self.c,action='save',modes=[mode],vae='',baseline=''))
+    def exercise_worker(self,mode='hq',failure=False,profile='auto',strategy=None):
+        c=normalize(dict(self.c,action='save',modes=[mode],vae='',baseline='',balanced_profile=profile))
         c['runtime']=environment.require(c,plan(c),diagnosis())
         def export(c,out,rows,protect,progress,device,source_hash):
             self.assertEqual(len(source_hash()),64)
+            self.assertEqual(c['source'],self.c['source'])
+            if strategy:
+                expected={'base':[*range(11),12],'sft':[*range(10),11,12],'sensitivity':list(range(41,29,-1))}
+                self.assertEqual(protect,expected[strategy])
+            else:self.assertEqual(protect,[])
             if failure:raise RuntimeError('simulated failure')
             model(out[mode],quant=True)
             return {mode:168}
@@ -172,14 +194,19 @@ class Jobs(unittest.TestCase):
             t.inference_mode.return_value=nullcontext()
             e=MagicMock()
             e.execution_info.return_value={'attention':'mock'}
-            e.calibrate.return_value=({},[])
+            e.calibrate.return_value=({},list(range(42)) if strategy=='sensitivity' else [])
             stack.enter_context(patch.dict('sys.modules',{'torch':t,'engine':e,'codec':MagicMock(export=export)}))
             stack.enter_context(patch.object(worker,'wait_for_gpu'))
             stack.enter_context(patch.dict(os.environ,{}))
             stack.enter_context(redirect_stdout(StringIO()))
             worker.run_job(c,self.root)
-            self.assertEqual(e.calibrate.call_count,int(mode=='hq'))
-            self.assertEqual(e.encode_text.call_count,int(mode=='hq'))
+            self.assertEqual(e.calibrate.call_count,int(mode in ('hq','balanced')))
+            self.assertEqual(e.encode_text.call_count,e.calibrate.call_count)
+            if e.calibrate.called:self.assertIs(e.calibrate.call_args.kwargs['rank'],strategy=='sensitivity')
+            if strategy:
+                proof=read_json(self.root/'verification.json')
+                self.assertEqual(proof['balanced_profile'],profile)
+                self.assertEqual(proof['balanced_strategy'],strategy)
             e.benchmark.assert_not_called()
             self.assertTrue(paths(c)[mode].exists())
             self.assertTrue((self.root/'layers.json').is_file())
@@ -187,6 +214,23 @@ class Jobs(unittest.TestCase):
             for f in ('report.html','results.json','cleanup.json'):
                 self.assertFalse((self.root/f).exists())
             self.assertFalse(list(self.root.glob('*.png')))
+
+    def test_balanced_auto_measures_custom(self):
+        self.exercise_worker('balanced',strategy='sensitivity')
+
+    def test_balanced_auto_renamed_official(self):
+        import layouts
+        for kind in ('sft','base'):
+            with self.subTest(kind=kind),patch.object(worker,'sha256',return_value=getattr(layouts,kind.upper()+'_SHA256')):
+                self.exercise_worker('balanced',strategy=kind)
+                paths(dict(self.c,modes=['balanced']))['balanced'].unlink()
+
+    def test_balanced_manual_preserves_custom_identity(self):
+        for profile in ('base','sft'):
+            with self.subTest(profile=profile):
+                self.exercise_worker('balanced',profile=profile,strategy=profile)
+                self.assertEqual(read_json(self.root/'verification.json')['source_type'],'custom')
+                paths(dict(self.c,modes=['balanced']))['balanced'].unlink()
 
     def test_worker_hq_calibrates_only(self):
         self.exercise_worker()

@@ -15,9 +15,9 @@ TEST=[
  'Graphic poster for a city cafe, large text "BLUE MOON", a blue porcelain coffee cup, yellow background, elegant lettering.',
 ]
 def defaults():
-    return dict(source=str(MODELS/'moss_image_base_bf16.safetensors'),dest=str(ROOT/'output'),
+    return dict(source='',dest=str(ROOT/'output'),
         modes=['hq'],action='save',compare=False,images=True,reuse=False,theme='dark',
-        auto=False,seed=8531,cfg=4.0,steps=32,size=1024,
+        balanced_profile='auto',seed=8531,cfg=4.0,steps=32,size=1024,
         calsteps=12,calsize=512,rows=64,cal=CAL,tests=TEST,te=str(MODELS/'qwen3.5_9b_int8_convrot.safetensors'),
         vae=str(MODELS/'flux2-vae.safetensors'),lang='ja',name='',baseline='',ctq_device='cpu',
         include_ctq=False,ctq_seed=8531,repeats=1,deterministic=False,allow_unverified=False)
@@ -32,6 +32,8 @@ def paths(c):
 def normalize(values):
     c=defaults()
     c.update({k:v for k,v in values.items() if k in c})
+    if c['balanced_profile'] not in ('auto','base','sft'):
+        raise ValueError('Invalid Balanced profile / Balanced の保護層設定を確認してください')
     if 'action' not in values and values.get('compare'):
         c['action']='both'
     if c['action'] not in ('save','both','compare'):raise ValueError('Invalid operation / 実行方法を選択してください')
@@ -53,7 +55,7 @@ def normalize(values):
 # comparison as permission to save large checkpoints.
 def export_options(values):
     return {k:v for k,v in values.items() if k in
-        ('source','dest','name','modes','auto','cal','calsteps','calsize','rows','cfg','seed','te','theme','lang')}
+        ('source','dest','name','modes','balanced_profile','cal','calsteps','calsize','rows','cfg','seed','te','theme','lang')}
 
 def conversion(values,*,history=False):
     if not history and (values.get('action','save')!='save' or values.get('compare') or values.get('reuse')):

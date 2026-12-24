@@ -35,7 +35,20 @@ class Cases(unittest.TestCase):
         alias=variant.rename(self.root/'other.safetensors')
         self.assertEqual(proof.sha256(alias),digest)
         self.assertEqual(layouts.reference_type(digest),'custom')
-        self.assertNotEqual(layouts.protected_layers([],digest),layouts.protected_layers([],layouts.SFT_SHA256))
+        self.assertEqual(layouts.balanced_strategy('auto',digest),'sensitivity')
+
+    def test_balanced_profile_is_independent_of_filename_and_source_identity(self):
+        for digest,expected in [(layouts.BASE_SHA256,'base'),(layouts.SFT_SHA256,'sft'),('0'*64,'sensitivity')]:
+            self.assertEqual(layouts.balanced_strategy('auto',digest),expected)
+            for manual in ('base','sft'):
+                self.assertEqual(layouts.balanced_strategy(manual,digest),manual)
+        self.assertEqual(layouts.protected_layers('base',[]),[*range(11),12])
+        self.assertEqual(layouts.protected_layers('sft',[]),[*range(10),11,12])
+        self.assertEqual(layouts.protected_layers('sensitivity',list(range(42))),list(range(41,29,-1)))
+        self.assertRaises(ValueError,layouts.protected_layers,'sensitivity',[])
+        self.assertRaises(ValueError,normalize,dict(balanced_profile='other'))
+        self.assertEqual(normalize({'auto':False})['balanced_profile'],'auto')
+        self.assertEqual(normalize({})['source'],'')
 
     def test_candidate_origin_is_mandatory_despite_override(self):
         meta=dict(moss_role='candidate',moss_source_sha256=proof.sha256(self.src),preset='hq')

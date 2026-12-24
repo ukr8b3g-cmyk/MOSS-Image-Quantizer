@@ -74,9 +74,10 @@ def run_job(config,run):
         t.set_num_threads(min(4,os.cpu_count() or 4))
         if rt['device']=='cuda' and not t.cuda.is_available():raise RuntimeError('CUDA unavailable / CUDA が利用できません')
         from codec import export
-        from layouts import protected_layers,reference_type
+        from layouts import balanced_strategy,protected_layers,reference_type
         with t.inference_mode():
             rows,scores={},[]
+            strategy=None
             if needs:
                 encoder=stamp(c['te'])
                 t.manual_seed(c['seed'])
@@ -84,13 +85,19 @@ def run_job(config,run):
                 proof['software'].update(engine.execution_info())
                 cond=engine.encode_text(c,list(dict.fromkeys(['']+c['cal'])),progress)
                 unchanged(c['te'],encoder)
-                rows,scores=engine.calibrate(c,cond,progress)
+                if 'balanced' in c['modes']:
+                    profile=c['balanced_profile']
+                    strategy=balanced_strategy(profile,source_id() if profile=='auto' else '')
+                    proof['balanced_profile']=profile
+                    proof['balanced_strategy']=strategy
+                    progress('profile',1,1,strategy)
+                rows,scores=engine.calibrate(c,cond,progress,rank=strategy=='sensitivity')
                 del cond
                 engine.release()
                 write_json(run/'sensitivity.json',scores)
-            protect=protected_layers(scores,source_id() if 'balanced' in c['modes'] and not scores else '')
+            protect=protected_layers(strategy,scores) if strategy else []
             counts=export(c,outputs,rows,protect,progress,device=rt['device'],source_hash=source_id)
-            write_json(run/'conversion.json',dict(counts=counts,protected=protect if 'balanced' in c['modes'] else []))
+            write_json(run/'conversion.json',dict(counts=counts,protected=protect))
             proof['origins']={k:'created' for k in outputs}
             del rows
             progress('analyze')

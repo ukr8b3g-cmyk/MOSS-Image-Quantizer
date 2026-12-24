@@ -35,9 +35,17 @@ em{font:600 14px/26px "Segoe UI",sans-serif;text-align:center;width:26px;border-
 section,dialog{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:15px;margin-bottom:16px;padding:20px 22px}
 section:last-child{margin-bottom:0}p{margin-top:8px;overflow-wrap:anywhere}.plain,.plain:hover:not(:disabled){background:none;border:0;color:var(--accent);padding:2px;font-size:13px}
 .plain:hover:not(:disabled){text-decoration:underline}.actionBar{margin-bottom:17px}
+#connection{border:1px solid var(--warn);border-radius:10px;background:var(--panel);padding:12px 14px;margin-bottom:16px;color:var(--warn);flex-wrap:wrap}
+#connection span{flex:1 1 240px}
 #calHint{color:var(--muted);font-size:13px;margin:14px 0 0;line-height:1.65}
-#catalog{gap:6px;flex-wrap:wrap;justify-content:flex-end}#catalog button{padding:4px 14px;border-radius:7px;font-size:13px}
-#catalog [aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--tint)}
+#balancedProfile{margin:14px 0 0;min-width:0;border:1px solid var(--line);border-radius:10px;padding:6px 12px 11px}
+#balancedProfile legend{font-size:14px;font-weight:600;padding:0 5px}
+.profileChoices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.profileChoices label{display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;margin:0;padding:7px 4px;border:1px solid var(--edge);border-radius:7px}
+.profileChoices label:has(:checked){border-color:var(--primary);background:var(--tint);color:var(--accent)}
+.profileChoices label:hover{border-color:var(--accent)}
+.profileChoices input[type=radio]{width:15px;height:15px;padding:0;margin:0;accent-color:var(--primary)}
+#profileHint{color:var(--muted);font-size:13px;line-height:1.6;margin-top:8px}
 .drop{border:1px dashed var(--edge);border-radius:10px;background:var(--input);padding:15px;gap:14px;margin-top:14px}
 .drop>svg:not([width]){width:27px;height:27px;color:var(--accent);stroke-width:1.5}
 .drop>div{flex:1;min-width:0;overflow-wrap:anywhere}.drop strong{font-weight:600}.drop .muted{margin-top:2px}
@@ -49,7 +57,7 @@ section:last-child{margin-bottom:0}p{margin-top:8px;overflow-wrap:anywhere}.plai
 .option:hover{border-color:var(--accent)}.option:has(:checked){border-color:var(--primary);background:var(--tint);box-shadow:inset 0 0 0 .4px var(--primary)}
 .option>input{margin-top:3px}.option>div{flex:1;min-width:0}.option .row{gap:4px;flex-wrap:wrap}
 .option small{display:block;margin-top:2px;font-size:12.5px}.option b{font-weight:600}.size{white-space:nowrap}
-label:not(.option,.check){font-size:14px;display:block;margin:13px 0 6px;font-weight:600}
+label:not(.option,.check,.profileChoices label){font-size:14px;display:block;margin:13px 0 6px;font-weight:600}
 details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 summary{font-weight:600}summary:hover{color:var(--accent)}.check{margin-top:13px;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
@@ -108,7 +116,7 @@ nav{gap:1vw;justify-content:space-around}nav button{font-size:14px;padding:0 4px
 .drop{padding:10px;flex-wrap:wrap;gap:10px}.drop>svg:not([width]){display:none}.drop strong{font-size:14px}
 #presetBtn{font-size:12px;padding:6px 8px}.actionBar h2{font-size:16px}
 .row{flex-wrap:wrap}.path button{padding:8px}.path input{font-size:14px}
-#catalog button{padding:4px 9px}#matrix{grid-template-columns:105px repeat(42,26px)}#matrix b{position:sticky;left:0;background:var(--panel);z-index:1;height:100%;display:flex;align-items:center}
+#matrix{grid-template-columns:105px repeat(42,26px)}#matrix b{position:sticky;left:0;background:var(--panel);z-index:1;height:100%;display:flex;align-items:center}
 }
 #estimate.checking{opacity:.6}
 #progressPanel .flow{margin-top:12px}

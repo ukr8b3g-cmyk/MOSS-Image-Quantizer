@@ -15,7 +15,7 @@ def phases(c,details):
     if calibrate:
         yield 'load','BF16',9
         yield 'cal','',max(1,len(c['cal'])*c['calsteps']*.6*(c['calsize']/512)**2)
-        if 'balanced' in c['modes'] and c['auto']:yield 'rank','',40*(c['calsize']/512)**2
+        if 'balanced' in c['modes'] and c['balanced_profile']=='auto':yield 'rank','',40*(c['calsize']/512)**2
     if not c['reuse']:
         yield 'quant','',27 if calibrate else 7
         yield 'save','',3*len(c['modes'])
@@ -51,6 +51,9 @@ class Progress:
 
     def update(self,event):
         stage,i,n,detail=event
+        if stage=='profile' and detail!='sensitivity':
+            self.tasks=[task for task in self.tasks if task[0]!='rank']
+            self.total=sum(task[2] for task in self.tasks)
         now=time.monotonic()
         key=(stage,detail if stage in ('load','warm','sample') else '')
         if key!=self.key:

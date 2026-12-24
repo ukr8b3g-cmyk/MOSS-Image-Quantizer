@@ -34,10 +34,9 @@ first_setup=not saved or saved!=envcfg
 diagnosis=None
 model_root=str(prefs.get('model_root',''))
 models=environment.model_candidates(envcfg['comfy'],model_root)
-for k in ('source','te'):
-    items=models[k]
-    if not Path(config[k]).is_file() and (not prefs.get('config',{}).get(k) or config[k]==defaults()[k]):
-        config[k]=items[0] if items else ''
+# A detected file is a suggestion, never an implicit replacement for a saved input.
+if not Path(config['te']).is_file() and (not prefs.get('config',{}).get('te') or config['te']==defaults()['te']):
+    config['te']=next(iter(models['te']),'')
 if '--file' in sys.argv and sys.argv.index('--file')+1<len(sys.argv):
     path=sys.argv[sys.argv.index('--file')+1]
     if path:config.update(source=path,name='')
@@ -105,7 +104,7 @@ def preferences(data):
             if data.get('remove'):prefs['presets'].pop(name,None)
             else:
                 c=conversion(data['config'])
-                prefs['presets'][name]={k:c[k] for k in ('modes','auto','cal','calsteps','calsize','rows','cfg','seed')}
+                prefs['presets'][name]={k:c[k] for k in ('modes','balanced_profile','cal','calsteps','calsize','rows','cfg','seed')}
         persist()
         return prefs['presets']
 
@@ -337,6 +336,22 @@ class Handler(BaseHTTPRequestHandler):
             if match[2]=='report.html':return self.send(document(folder).encode(),'text/html; charset=utf-8')
             if file.resolve().parent==folder and file.is_file():return self.send(file.read_bytes(),'image/png')
         self.send_error(404)
+    def keep_open(self):
+        # Browser timers can be suspended for minutes in a background tab.
+        # Keep the existing idle timeout, but only count time without a live tab.
+        global last
+        self.send_response(200)
+        self.send_header('Content-Type','application/octet-stream')
+        self.send_header('Cache-Control','no-store')
+        self.end_headers()
+        try:
+            while True:
+                self.wfile.write(b'.')
+                last=time.monotonic()
+                time.sleep(20)
+        except OSError:
+            pass
+
     def do_POST(self):
         global last
         if self.headers.get('Host')!=host or self.headers.get('X-Moss')!=TOKEN or self.headers.get('Origin')!='http://'+host:return self.send_error(403)
@@ -345,6 +360,7 @@ class Handler(BaseHTTPRequestHandler):
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=2000000:raise ValueError('Invalid request size')
             args=json.loads(self.rfile.read(n))
+            if self.path=='/presence':return self.keep_open()
             if self.path=='/init':v=init()
             elif self.path=='/history':v=history()
             elif self.path=='/detect':v=detect(args)

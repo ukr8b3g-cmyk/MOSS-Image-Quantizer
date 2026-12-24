@@ -36,7 +36,8 @@ def model(path,prefix='',variant=0,quant=False,meta=None,override=None):
 
 def config_at(root):
     root=Path(root)
-    paths={k:root/Path(defaults()[k]).name for k in ('source','te','vae')}
+    paths={k:root/Path(defaults()[k]).name for k in ('te','vae')}
+    paths['source']=root/'moss_image_base_bf16.safetensors'
     model(paths['source'])
     model(root/'moss_image_sft_bf16.safetensors',variant=3)
     write_tensors(paths['te'],{'model.language_model.embed_tokens.weight':('BF16',[248320,4096],b'ab'),

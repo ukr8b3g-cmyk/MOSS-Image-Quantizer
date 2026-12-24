@@ -10,9 +10,18 @@ BASE_SHA256='cacd158728a1fb9e57c408a922b54752ec71fceb566b3821269927964e62b41f'
 def reference_type(digest):
     return {SFT_SHA256:'sft',BASE_SHA256:'base'}.get(digest,'custom')
 
-def protected_layers(scores,digest):
-    if scores:return sorted(range(42),key=scores.__getitem__,reverse=True)[:12]
-    return [*range(10),11,12] if reference_type(digest)=='sft' else [*range(11),12]
+def balanced_strategy(profile,digest):
+    if profile in ('base','sft'):return profile
+    if profile!='auto':raise ValueError('Invalid Balanced profile')
+    kind=reference_type(digest)
+    return 'sensitivity' if kind=='custom' else kind
+
+def protected_layers(strategy,scores):
+    if strategy=='base':return [*range(11),12]
+    if strategy=='sft':return [*range(10),11,12]
+    if strategy!='sensitivity' or len(scores)!=42:
+        raise ValueError('Missing sensitivity scores / 42層の感度を取得できませんでした')
+    return sorted(range(42),key=scores.__getitem__,reverse=True)[:12]
 
 def mode_for(mode,i,kind,protect):
     if mode=='quality' and kind=='o':return 'bf16'

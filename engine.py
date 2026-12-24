@@ -77,7 +77,7 @@ def sensitivity(net,probes,cfg,progress):
         progress('rank',idx+1,42,'proj.o')
     return scores
 
-def calibrate(c,cond,progress):
+def calibrate(c,cond,progress,*,rank):
     progress('load',0,1,'BF16')
     model=sd.load_diffusion_model(c['source'],disable_dynamic=True)
     net=model.model.diffusion_model
@@ -86,7 +86,6 @@ def calibrate(c,cond,progress):
     rows={}
     probes=[]
     handles=[]
-    rank=c['auto'] and 'balanced' in c['modes']
     def grab(key):
         def capture(module,args):
             if step not in picks:return

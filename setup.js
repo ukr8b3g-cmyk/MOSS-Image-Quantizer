@@ -135,14 +135,6 @@ function showDiagnosis(){
 }
 
 function updateSources(){
- const list=$('catalog')
- list.replaceChildren()
- for(const type of ['base','sft']){
-  const path=state.models.find(p=>base(p).toLowerCase()==='moss_image_'+type+'_bf16.safetensors')
-  if(!path)continue
-  const b=btn(type==='base'?tr('Base 候補|Base file'):tr('SFT 候補|SFT file'),()=>chooseSource(path))
-  b.title=path;list.append(b)
- }
  for(const k of ['te']){
   const id=k+'Catalog'
   if(!$(id)){
@@ -192,13 +184,8 @@ async function checkEnvironment(saved){
   for(const k of ['environment','model_root','firstSetup','choices','models','suggestions','diagnosis','available'])state[k]=result[k]
   envReport=result.diagnosis;envCards=envReport.devices
   if(envReport.python){
-   for(const key of ['source','te']){
-    const current=$(key).value
-    if((!current||(!saved&&current===before[key][0]&&!result.suggestions[key].includes(current)))&&result.suggestions[key].length){
-     if(key==='source')chooseSource(result.suggestions[key][0])
-     else $(key).value=result.suggestions[key][0]
-    }
-   }
+   const current=$('te').value,encoders=result.suggestions.te
+   if(encoders.length&&(!current||(!saved&&current===before.te[0]&&!encoders.includes(current))))$('te').value=encoders[0]
    if((first||!saved)&&!envReport.formats.hq&&selected().join()==='hq'){
     const fallback=['int8','fp8'].find(k=>envReport.formats[k])
     if(fallback){$('hq').checked=false;$(fallback).checked=true}

@@ -6,11 +6,38 @@ const tr=s=>s.split('|')[$('lang').value==='ja'?0:1]??s
 const fmt=n=>n.toLocaleString($('lang').value==='ja'?'ja-JP':'en-US',{maximumFractionDigits:2})
 const timeText=s=>s==null?'—':(s>=3600?Math.floor(s/3600)+':':'')+[Math.floor(s/60)%60,Math.floor(s)%60].map(x=>String(x).padStart(2,'0')).join(':')
 const base=p=>p.replaceAll('/','\\').split('\\').pop()
+let disconnected=false,closing=false
+function connectionLost(){
+ if(!closing){
+  disconnected=true
+  $('connection').hidden=false
+  $('go').disabled=true
+ }
+}
+function request(path,data){
+ return fetch('/'+path,{method:'POST',headers:{'X-Moss':document.querySelector('meta[name=session]').content,'Content-Type':'application/json'},body:JSON.stringify(data)})
+}
 const api=async(path,data={})=>{
- const r=await fetch('/'+path,{method:'POST',headers:{'X-Moss':document.querySelector('meta[name=session]').content,'Content-Type':'application/json'},body:JSON.stringify(data)})
+ let r
+ try{r=await request(path,data)}catch{
+  connectionLost()
+  throw Error(tr('アプリに接続できません。|Cannot connect to the app.'))
+ }
+ if(r.status===403)connectionLost()
  if(!r.headers.get('content-type')?.includes('application/json'))throw Error(tr('接続を確認してください。|Check the connection.'))
  const obj=await r.json();if(!r.ok)throw Error(obj.error)
  return obj
+}
+async function keepOpen(){
+ while(!closing){
+  try{
+   const r=await request('presence',{})
+   if(!r.ok||!r.body)return
+   const reader=r.body.getReader()
+   while(!(await reader.read()).done){}
+  }catch{}
+  if(!closing)await new Promise(resolve=>setTimeout(resolve,10000))
+ }
 }
 const guard=fn=>(...args)=>Promise.resolve().then(()=>fn(...args)).catch(alertUser)
 const btn=(text,fn,cls='')=>Object.assign(el('button',text,cls),{onclick:guard(fn)})
@@ -19,7 +46,7 @@ const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
 const title=(node,str)=>{node.title=str;node.setAttribute('aria-label',str)}
 const alertUser=e=>{put('notice',e.message||String(e));$('notice').hidden=false;$('notice').scrollIntoView({block:'nearest'})}
 const phases={
- identify:'元モデルを照合中|Identifying source',start:'準備中|Starting',check:'入力を確認中|Checking input',wait:'GPU の空き待ち|Waiting for GPU',init:'環境を準備中|Initializing',text:'プロンプトを処理中|Encoding prompts',load:'モデルを読み込み中|Loading model',analyze:'層の構成を記録中|Recording layers',cal:'キャリブレーション中|Calibrating',rank:'感度を測定中|Measuring sensitivity',quant:'量子化中|Quantizing',save:'保存中|Saving',cleanup:'一時モデルを削除中|Removing temporary models',error:'失敗|Failed',cancelled:'中止しました|Cancelled',done:'完了|Complete',running:'実行中|Running',unknown:'未完了|Incomplete'}
+ profile:'Balanced の保護層|Balanced layer protection',identify:'元モデルを照合中|Identifying source',start:'準備中|Starting',check:'入力を確認中|Checking input',wait:'GPU の空き待ち|Waiting for GPU',init:'環境を準備中|Initializing',text:'プロンプトを処理中|Encoding prompts',load:'モデルを読み込み中|Loading model',analyze:'層の構成を記録中|Recording layers',cal:'キャリブレーション中|Calibrating',rank:'感度を測定中|Measuring sensitivity',quant:'量子化中|Quantizing',save:'保存中|Saving',cleanup:'一時モデルを削除中|Removing temporary models',error:'失敗|Failed',cancelled:'中止しました|Cancelled',done:'完了|Complete',running:'実行中|Running',unknown:'未完了|Incomplete'}
 const kinds={
  hq:['INT8 HQ','GPTQ で誤差を補正|GPTQ error compensation'],
  quality:['INT8 Quality','出力投影42層を BF16 で保持|Keep 42 attention outputs in BF16'],
@@ -28,6 +55,7 @@ const kinds={
  balanced:['W6A8 Balanced','6bit と INT8 を併用、12層を保護|6-bit and INT8, protect 12 layers'],
  compact:['W4A8 Compact','4bit・6bit・INT8 で軽量化|4, 6 and 8 bits for smaller files']
 }
+const profileLabel=p=>({base:'Base',sft:'SFT',auto:tr('自動|Auto'),sensitivity:tr('感度測定|Sensitivity')})[p]
 const names=k=>kinds[k]?.[0]||({bf16:'BF16',ctq:'ctq INT8'})[k]||k
 const fields={source:'入力モデル|Input model',dest:'保存先|Destination',te:'テキストエンコーダー|Text encoder',analysisPath:'分析するモデルのパス|Model path'}
 const nums={calsize:'解像度|Resolution',calsteps:'ステップ|Steps',rows:'抽出行数|Rows',cfg:'CFG',seed:'シード|Seed'}
@@ -36,7 +64,7 @@ let state,theme,view='convert',sequence=0,pending=false,last={},plans,progressTi
 const selected=()=>Object.keys(kinds).filter(k=>$(k).checked)
 const savePrefs=data=>api('prefs',data)
 function read(){
- const c={lang:$('lang').value,theme,name:$('name').value.trim(),modes:selected(),auto:$('auto').checked}
+ const c={lang:$('lang').value,theme,name:$('name').value.trim(),modes:selected(),balanced_profile:document.querySelector('input[name=balanced_profile]:checked').value}
  for(const k in fields)if(k!=='analysisPath')c[k]=$(k).value.trim().replace(/^"|"$/g,'').replaceAll('/','\\')
  for(const k in nums)c[k]=$(k).valueAsNumber
  c.cal=$('cal').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
@@ -46,7 +74,9 @@ function apply(c){
  for(const k of Object.keys(fields).concat(Object.keys(nums),['name']))if(k in c)$(k).value=c[k]??''
  if(c.cal)$('cal').value=c.cal.join('\n')
  if(c.modes)for(const k in kinds)$(k).checked=c.modes.includes(k)
- if('auto' in c)$('auto').checked=c.auto
+ const options=all('input[name=balanced_profile]')
+ const choice=options.find(x=>x.value===c.balanced_profile)||options[0]
+ choice.checked=true
  refresh()
 }
 function chooseSource(path){
@@ -149,7 +179,6 @@ function refresh(){
  const c=read(),ticket=++sequence
  availability()
  plans=null;$('go').disabled=true;$('notice').hidden=true;$('warning').hidden=true
- for(const b of $('catalog').children)b.setAttribute('aria-pressed',String(b.title===c.source))
  for(const k in fields)$(k).title=$(k).value
  put('sourceName',base(c.source)||tr('モデルをドロップ|Drop a model here'))
  if(!c.source)put('facts',tr('BF16 の safetensors をドロップできます|Drop a BF16 safetensors file'))
@@ -159,7 +188,11 @@ function refresh(){
  $('calOptions').hidden=!needsCal
  $('calHint').hidden=!c.modes.length
  put('calHint',tr(needsCal?'キャリブレーションあり · ComfyUI と Qwen3.5-9B を使用します。画像や VAE は不要です。|Calibration uses ComfyUI and Qwen3.5-9B. No images or VAE needed.':'キャリブレーションなし · ComfyUI やテキストエンコーダーは不要です。|No calibration, ComfyUI or text encoder needed.'))
- $('sensitivity').hidden=!c.modes.includes('balanced')
+ $('balancedProfile').hidden=!c.modes.includes('balanced')
+ const profile=c.balanced_profile
+ put('profileHint',profile==='auto'
+  ?tr('公式 Base・SFT はファイルの内容で判別します。マージ版などは感度を測り、影響の大きい12層を BF16 に残します。|Official Base and SFT files are identified by content. For other models, sensitivity determines which 12 layers stay in BF16.')
+  :tr('入力モデルはそのまま、'+profileLabel(profile)+' と同じ12層を BF16 に残します。感度測定は省略します。|Keep the same 12 layers as '+profileLabel(profile)+' in BF16. The input file stays selected and sensitivity testing is skipped.'))
  $('estimate').classList.add('checking')
  goLabel()
  clearTimeout(progressTimer)
@@ -179,7 +212,7 @@ function refresh(){
     if(d.problem.includes('Qwen3.5'))$('calOptions').open=true
     throw Error(d.problem)
    }
-   plans=d;$('go').disabled=pending
+   plans=d;$('go').disabled=pending||disconnected
   }catch(e){if(ticket===sequence){
    if($('estimate').classList.contains('checking')){$('estimate').hidden=true;put('facts','')}
    put('warning',msg(e));$('warning').hidden=false
@@ -199,7 +232,7 @@ function summary(c,d){
  $('files').replaceChildren()
  for(const [k,f] of Object.entries(d.files)){
   const item=el('div','','file'),r=el('div','','row')
-  r.append(el('b',names(k)),el('span',f.size.toFixed(2)+' GB'))
+  r.append(el('b',names(k)+(k==='balanced'?' · '+profileLabel(c.balanced_profile):'')),el('span',f.size.toFixed(2)+' GB'))
   item.append(r,el('small',f.name+(f.exists?tr('（既存）| (existing)'):'')))
   $('files').append(item)
  }
@@ -271,6 +304,7 @@ function drawProgress(s){
  if(calibrating){
   sub=tr('プロンプト |Prompt ')+s.scene+' / '+s.scenes
  }else if(stage==='wait')sub=tr('空き VRAM |Waiting for ')+fmt(detail/1024)+tr(' GiB 以上を確認中| GiB of free VRAM')
+ else if(stage==='profile')sub=profileLabel(detail)
  else if(stage==='cleanup'||stage==='done')sub=''
  else sub=captionFor(detail)
  put('detail',sub)
@@ -286,7 +320,8 @@ async function poll(){
  const version=++statusVersion
  try{
   const s=await api('status')
-  if(version!==statusVersion)return
+  if(version!==statusVersion||closing)return
+  if(disconnected){disconnected=false;$('connection').hidden=true;refresh()}
   const ended=last.active&&(!s.active||last.id!==s.id)
   const changed=last.id!==s.id
   if(ended&&$('notify').checked&&window.Notification?.permission==='granted'){
@@ -295,11 +330,11 @@ async function poll(){
   last=s;drawProgress(s)
   document.title=(s.active?s.percent+'% · ':'')+'MOSS Image Quantizer'
   if(ended||changed){if(view==='history')loadHistory();refresh()}
- }catch(e){alertUser(e)}
- finally{if(version===statusVersion)timer=setTimeout(poll,last.active?750:!last.gpu?650:4000)}
+ }catch(e){if(!disconnected&&!closing)alertUser(e)}
+ finally{if(!closing&&version===statusVersion)timer=setTimeout(poll,disconnected?4000:last.active?750:!last.gpu?650:4000)}
 }
 async function start(){
- if(!plans||pending)return
+ if(!plans||pending||disconnected)return
  const c=read()
  pending=true;$('go').disabled=true
  try{
@@ -353,7 +388,7 @@ function drawHistory(){
    a.href=reportURL(item.id);a.target='_blank';a.rel='noopener';buttons.append(a)
   }
   if(item.layers.length)buttons.append(btn(tr('層を表示|Show layers'),()=>savedAnalysis(item,item.layers.at(-1))))
-  buttons.append(btn(tr('設定を再利用|Reuse settings'),async()=>{const c=await api('config',{id:item.id});apply(c);goPage('convert')}),btn(tr('記録を開く|Open folder'),()=>api('open',{path:item.folder}),'plain'))
+  buttons.append(btn(tr('設定を再利用|Reuse settings'),async()=>{const c=await api('config',{id:item.id});apply({...c,source:$('source').value,name:$('name').value});goPage('convert')}),btn(tr('記録を開く|Open folder'),()=>api('open',{path:item.folder}),'plain'))
   box.append(d,buttons);target.append(box)
  }
 }
@@ -432,7 +467,10 @@ function drawMap(){
 }
 
 async function setup(){
+ $('retry').onclick=()=>state?poll():location.reload()
+ for(const x of all('#connection [data-t]'))x.textContent=tr(x.dataset.t)
  state=await api('init')
+ keepOpen()
  theme=state.config.theme==='light'?'light':'dark'
  $('lang').value=state.config.lang
  configurePaths();setupFields();apply(state.config)
@@ -466,7 +504,7 @@ async function setup(){
  $('record').onclick=guard(()=>api('open',{path:last.folder}))
  $('openSaved').onclick=guard(()=>api('open',{path:last.event[3]}))
  $('ongoing').onclick=()=>{goPage('convert');$('progressPanel').scrollIntoView({block:'start'})}
- $('quit').onclick=guard(async()=>{await api('quit');clearTimeout(timer);document.body.textContent=tr('終了しました。このタブを閉じてください。|You can close this tab now.')})
+ $('quit').onclick=guard(async()=>{await api('quit');closing=true;clearTimeout(timer);document.body.textContent=tr('終了しました。このタブを閉じてください。|You can close this tab now.')})
  $('presetBtn').onclick=()=>{$('presets').showModal();$('presetName').focus()}
  $('closePreset').onclick=()=>$('presets').close()
  $('savePreset').onclick=guard(savePreset)

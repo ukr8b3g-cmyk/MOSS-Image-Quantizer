@@ -11,6 +11,12 @@ A local Windows application for converting MOSS-Image BF16 checkpoints. All six 
 3. Select **Check and save**, review the available formats and select **Done**. The gear button reopens settings. The app does not install packages.
 4. Select a BF16 file, one or more formats and a destination. For calibrated formats, check the Qwen3.5-9B path. Check the file names and space estimate in **Output summary**, then select **Convert**. You can select files in place without copying them or creating symbolic links.
 
+### If the connection drops
+
+The browser tab stays connected to the local app in the background. If a connection warning appears, select **Reconnect**. When the same session responds, the tab keeps your input and checks the output settings again.
+
+If the app has stopped, run `Launch.cmd` and use the newly opened tab. Confirm the input and destination. Check **History** and the destination folder before starting the same conversion again.
+
 ### If your ComfyUI installation is missing
 
 The app checks common locations near the application, your home folder, Desktop, Documents, Downloads, the root of each local fixed drive, its AI and StableDiffusion folders, and Stability Matrix libraries. It does not scan entire disks. If several installations appear, check the path and MOSS support.
@@ -50,9 +56,23 @@ Optional startup overrides are `MOSS_APP_PYTHON`, `MOSS_COMFY`, `MOSS_PYTHON` an
 | W6A8 Balanced | 12 BF16 attention outputs, W6A8 up/gate and 114 HQ projections | 5.03 GB |
 | W4A8 Compact | W6A8 QKV, W4A8 up/gate and 84 HQ projections | 4.14 GB |
 
-Only the 168 projections in the 42 MOSS blocks are converted. The text embedder is preserved. The ordinary INT8 format uses the app's implementation. Balanced can estimate sensitivity for each attention output using the first calibration prompt. This is recommended for merges. With the scan disabled, only the exact known SFT reference uses the SFT allocation. Other files use the Base allocation.
+Only the 168 projections in the 42 MOSS blocks are converted. The text embedder is preserved. The ordinary INT8 format uses the app's implementation. Use **Browse** or **Recent and detected** to select the input. Checking the environment again preserves your selection.
 
-The default destination is `output`. Existing files are never overwritten. Multiple formats share calibration and common projection conversions. Presets leave your input and destination unchanged.
+The default destination is `output`. Existing files are never overwritten. Multiple formats share calibration and common projection conversions. Presets include the Balanced profile and preserve the input and destination. **History → Reuse settings** keeps the current input and file name prefix, but can restore a different destination.
+
+### Balanced layer protection
+
+Only **W6A8 Balanced** shows these controls. They select the 12 attention outputs kept in BF16. The input file, output prefix and other formats stay unchanged.
+
+![Manual SFT layer protection in the light theme](docs/ui/protection-en.png)
+
+| Setting | Selection |
+|---|---|
+| Auto (default) | Match the full SHA-256 of official Base or SFT, even after renaming. For other files, including merges, measure the sensitivity of all 42 outputs using the first calibration prompt and protect the top 12. |
+| Base | Protect blocks 0–10 and 12. |
+| SFT | Protect blocks 0–9, 11 and 12. |
+
+Manual selection skips sensitivity testing. All three settings still require GPTQ calibration. Older settings and presets open in Auto. Select Base to reproduce the earlier fixed allocation for a merge with sensitivity testing disabled.
 
 ## Reproducibility
 

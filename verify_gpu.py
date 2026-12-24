@@ -13,7 +13,7 @@ def main():
     cfg['python']=sys.executable
     data=model_candidates(cfg['comfy'],os.environ.get('MOSS_BENCH_MODELS',''))
     if not data['source'] or not data['te']:raise SystemExit('Select models with MOSS_BENCH_MODELS')
-    c=normalize(dict(source=data['source'][0],te=data['te'][0],calsteps=2,calsize=256,rows=16,auto=True,modes=['balanced']))
+    c=normalize(dict(source=data['source'][0],te=data['te'][0],calsteps=2,calsize=256,rows=16,modes=['balanced']))
     c['cal']=c['cal'][:1]
     rt=require(c,{},diagnose(cfg))
     os.environ.update(CUDA_VISIBLE_DEVICES=rt['gpu'],MOSS_COMFY=rt['comfy'],MOSS_GPU_UUID=rt['gpu'])
@@ -54,7 +54,7 @@ def verify(c):
         del w,layer,x,ref,y,state
         engine.release()
         cond=engine.encode_text(c,['']+c['cal'],status)
-        rows,scores=engine.calibrate(c,cond,status)
+        rows,scores=engine.calibrate(c,cond,status,rank=True)
         assert len(scores)==42 and all(math.isfinite(s) and s>0 for s in scores)
         print('scores',len(rows),len(scores),'top',sorted(range(42),key=scores.__getitem__,reverse=True)[:12])
 

@@ -8,9 +8,11 @@ Quantize MOSS-Image BF16 checkpoints on Windows and inspect the precision of all
 
 [Download ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Getting started](#getting-started) · [Benchmarks](#benchmarks) · [Image comparisons](#image-comparisons)
 
-![English conversion screen with the six formats, destination and output estimate](docs/ui/convert-en.png)
+![Balanced in Auto mode with the source, destination and estimated output size](docs/ui/convert-en.png)
 
 Pick a source, check one or more formats and choose a destination. The summary shows the output names, disk space and estimated free VRAM before you start.
+
+Selecting **W6A8 Balanced** reveals [Balanced layer protection](README.en.md#balanced-layer-protection). **Auto** checks the file’s SHA-256 against the official Base and SFT references. For other files, including merges, it measures sensitivity to choose the 12 layers to keep in BF16. **Base** and **SFT** apply a fixed layer selection to the current file. Your input and file name prefix stay unchanged.
 
 ## Getting started
 
@@ -18,6 +20,8 @@ Pick a source, check one or more formats and choose a destination. The summary s
 2. In **Environment**, select **No ComfyUI (FP8 and INT8)** or a detected installation. If your installation is missing, use **Choose manually** to specify the ComfyUI folder and its Python interpreter. Select **Check and save** to see the available formats.
 3. Select a [Base or SFT BF16 file](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) or a compatible merged checkpoint. Use **Browse** to select files anywhere. The repository contains no model weights.
 4. Choose the formats and destination. Check the file names and free space in **Output summary**, then select **Convert**. Existing files are preserved.
+
+If the tab loses its connection, select **Reconnect**. See [connection recovery](README.en.md#if-the-connection-drops) if the app has closed.
 
 ### Requirements
 
@@ -35,7 +39,7 @@ The app uses existing packages and does not install them. Calibration checks for
 
 ![Balanced layer map and per-projection details in English](docs/ui/layers-en.png)
 
-Each column represents one block. This Balanced export retains 12 attention outputs in BF16, uses INT8 for 114 projections and W6A8 for 42. Select a cell for its size and quantization settings. **History → Show layers** opens the saved layer map. For merges, enable sensitivity measurement to choose the 12 protected outputs from calibration data.
+Each column represents one block. This Balanced export retains 12 attention outputs in BF16, uses INT8 for 114 projections and W6A8 for 42. Select a cell for its size and quantization settings. **History → Show layers** opens the saved layer map.
 
 ## Benchmarks
 
@@ -103,9 +107,11 @@ MOSS-Image の BF16 モデルを FP8、INT8、混合精度に変換する Window
 
 **6形式すべてで ctq は不要です。** 通常の FP8 と INT8 は ComfyUI なしで CPU 変換できます。INT8 HQ、Quality、Balanced、Compact はキャリブレーションに ComfyUI 本体を使います。サーバーの起動、VAE、画像生成は不要です。
 
-![日本語の変換画面。量子化形式、保存先、出力容量を確認できます](docs/ui/convert-ja.png)
+![日本語の量子化画面。Balanced の自動設定、入力モデル、保存先と出力容量](docs/ui/convert-ja.png)
 
 上から入力モデル、量子化形式、保存先の順に選びます。右側の「出力の確認」には、保存名、必要な空き容量、空き VRAM の目安が表示されます。
+
+**W6A8 Balanced** を選んだときだけ、[Balanced の保護層](README.ja.md#balanced-の保護層)を指定できます。**自動** は SHA-256 で公式 Base・SFT を判別し、マージ版などは感度を測って BF16 に残す12層を決めます。**Base** と **SFT** は、選択中のモデルにそれぞれの固定配分を適用します。入力ファイルと保存名は変わりません。
 
 ### 初めて使うとき
 
@@ -113,6 +119,8 @@ MOSS-Image の BF16 モデルを FP8、INT8、混合精度に変換する Window
 2. **実行環境** で **ComfyUI なし（FP8・INT8）** または検出された環境を選びます。候補にない場合は **手動で指定** から ComfyUI 本体と対応する Python を選びます。**診断して保存** で使える形式を確認できます。
 3. [Base または SFT の BF16](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models)、あるいは互換性のあるマージモデルを選びます。**参照** から任意の場所を指定できます。モデルは同梱していません。
 4. 形式と保存先を選び、**出力の確認** でファイル名と空き容量を確認して **変換開始** を押します。既存ファイルは上書きしません。
+
+接続が切れた場合は **再接続** を押します。アプリ本体が終了している場合は[復旧手順](README.ja.md#接続が切れたとき)をご覧ください。
 
 ### 必要な環境
 
@@ -130,7 +138,7 @@ MOSS-Image の BF16 モデルを FP8、INT8、混合精度に変換する Window
 
 ![日本語のモデル分析画面。Balanced の精度配分と選択した層の詳細](docs/ui/layers-ja.png)
 
-横の1列が1ブロックです。画面の Balanced では、注意機構の出力12層を BF16 に残し、114層を INT8、42層を W6A8 に変換しています。セルを選ぶと容量や量子化設定が分かります。変換後も **実行履歴 → 層を表示** で確認できます。マージモデルでは、感度の自動測定を有効にすると、入力に応じて保護する12層を選べます。
+横の1列が1ブロックです。画面の Balanced では、注意機構の出力12層を BF16 に残し、114層を INT8、42層を W6A8 に変換しています。セルを選ぶと容量や量子化設定が分かります。変換後も **実行履歴 → 層を表示** で確認できます。
 
 ### ベンチマーク
 
