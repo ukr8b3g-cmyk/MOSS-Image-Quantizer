@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOSS Image · Comparison</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1390px;padding:24px 3vw 50px;color:#192c43;background:#f5f7fb;font:15px/1.6 "Segoe UI","Yu Gothic UI",sans-serif}
+header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:22px;margin:0;overflow-wrap:anywhere}h2{font-size:17px;margin:0}
+section{background:white;border:1px solid #dbe3ed;border-radius:14px;padding:20px;margin:16px 0}
+small,p{color:#526581}p{font-size:14px;margin:8px 0}.scroll{overflow:auto}
+select,button{font:inherit;background:white;padding:6px 12px;border:1px solid #bdcbe1;border-radius:8px;cursor:pointer;color:inherit}
+table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}td,th{padding:8px 12px;border-bottom:1px solid #e3e8f2}td:first-child,th:first-child{text-align:left}th{font-size:13px;color:#506380}
+tr:last-child td{border-bottom:none}tr.hq{color:#164492;background:#eff5ff;font-weight:600}
+#gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:14px;margin:15px 0}
+img{display:block;width:100%;border-radius:8px}figure{margin:0}figcaption{font-weight:600;display:flex;justify-content:space-between;align-items:center;font-size:15px;margin-bottom:6px}
+#stack{max-width:1024px;position:relative;margin:12px auto;--pos:50%}#after{position:absolute;inset:0;clip-path:inset(0 0 0 var(--pos))}#line{position:absolute;top:0;bottom:0;left:var(--pos);width:2px;background:white;box-shadow:0 0 4px #142334}input{width:100%;accent-color:#204fb5}#stack input{position:absolute;inset:0;height:100%;margin:0;cursor:ew-resize;opacity:0}#stack:focus-within{outline:3px solid #719cef}#controls{max-width:1024px;margin:auto;justify-content:space-between}
+:root{color-scheme:dark}
+:root:not([data-theme=light]) body{background:#101318;color:#e8eef8}
+:root:not([data-theme=light]) section,:root:not([data-theme=light]) select,:root:not([data-theme=light]) button{background:#191e26;border-color:#333d4c}
+:root:not([data-theme=light]) :is(small,p,th){color:#adbbcc}
+:root:not([data-theme=light]) :is(td,th){border-color:#303845}
+:root:not([data-theme=light]) tr.hq{background:#233658;color:#c3dcff}
+:root[data-theme=light]{color-scheme:light}
+header>div{display:flex;gap:10px}#stats+div{display:none}
+@media(max-width:640px){section{padding:12px}body{padding:16px 10px}h1{font-size:17px}}
+#evidence p,pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}pre{font:13px/1.6 Consolas,monospace}
+#evidence .changed{color:#a23c07}
+#reliability{padding:12px 15px;margin:12px 0;border-radius:6px;border-inline-start:4px solid #dd984f;background:#e8a94920}
+:root:not([data-theme=light]) #evidence .changed{color:#ffbd7f}
+summary{cursor:pointer;margin-top:8px}
+</style>
+<header><h1 id="model"></h1><div><button id="theme"></button><select id="lang" aria-label="Language"><option value="ja">日本語</option><option value="en">English</option></select></div></header>
+<p id="spec"></p>
+<div id="reliability" role="status" hidden></div>
+<section><h2 id="summary"></h2><div class="scroll"><table id="stats"></table></div><p id="note"></p></section>
+<section id="evidence" hidden><h2 id="reproTitle"></h2><div id="evidenceRows"></div><details><summary id="moreProof"></summary><pre id="digests"></pre></details></section>
+<section><div class="row"><h2 id="compare"></h2><select id="scene" aria-label="Scene"></select><small id="seed"></small></div><p id="prompt"></p>
+<div id="gallery"></div>
+<div class="row" id="controls"><select id="left" aria-label="Left"></select><b id="help"></b><select id="right" aria-label="Right"></select></div>
+<div id="stack"><img id="before" alt=""><img id="after" alt=""><div id="line"></div><input id="slider" type="range" value="50" aria-label="比較位置 / Split position"></div></section>
+<script>
+const d=__DATA__, $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v
+const tr=(ja,en)=>$('lang').value==='ja'?ja:en
+const names={bf16:'BF16',ctq:'ctq INT8',hq:'INT8 HQ',quality:'INT8 Quality',int8:'INT8',fp8:'FP8',balanced:'W6A8 Balanced',compact:'W4A8 Compact'}
+if(d.ctq_device==='existing')names.ctq='INT8'
+const modes=Array.from(new Set(d.records.map(r=>r.mode)))
+const query=new URLSearchParams(location.search),hasImages=d.records.every(r=>!!r.file)
+$('lang').value=query.get('lang')==='en'||(!query.has('lang')&&d.lang==='en')?'en':'ja'
+let dark=(query.get('theme')||d.theme)!=='light'
+function color(){
+ document.documentElement.dataset.theme=dark?'dark':'light'
+ put('theme',dark?tr('ライトに変更','Light mode'):tr('ダークに変更','Dark mode'))
+}
+$('theme').onclick=()=>{dark=!dark;color()}
+const mean=arr=>arr.reduce((a,b)=>a+b,0)/arr.length
+function median(arr){arr.sort((a,b)=>a-b);return (arr[Math.floor((arr.length-1)/2)]+arr[Math.floor(arr.length/2)])/2}
+function pair(){
+ for(const [k,v] of [['left','before'],['right','after']]){
+  const mode=$(k).value, row=d.records.find(a=>a.mode===mode&&a.scene===$('scene').selectedIndex+1)
+  $(v).src=row.file;$(v).alt=names[mode]
+ }
+}
+function images(){
+ const i=$('scene').selectedIndex
+ put('seed','Seed '+(d.seed+i));put('prompt',d.tests[i]);$('gallery').replaceChildren()
+ for(const a of d.records.filter(a=>a.scene===i+1)){
+  const fig=document.createElement('figure'),img=new Image(),link=document.createElement('a'),cap=document.createElement('figcaption'),info=document.createElement('small')
+  cap.textContent=names[a.mode];img.alt=cap.textContent
+  info.textContent=(a.psnr===null?'':a.psnr.toFixed(2)+' dB  ')+(d.busy.length?'':a.seconds.toFixed(2)+' s')
+  cap.append(info);fig.append(cap)
+  if(hasImages){link.href=img.src=a.file;link.target='_blank';link.append(img);fig.append(link)}
+  else fig.append(document.createTextNode('MAE '+a.mae+' · cos '+a.cos))
+  $('gallery').append(fig)
+ }
+ if(hasImages)pair()
+}
+
+function evidence(){
+ const v=d.verification,prev=d.previous
+ $('evidence').hidden=!v
+ if(!v)return
+ const a=d.assessment||{}
+ const warnings=[]
+ if(a.reference_changed)warnings.push(tr('BF16 の基準画像が変わりました。PSNR・MAE・潜在類似度の変化を量子化の差だけでは判断できません。','The BF16 reference changed. A shift in PSNR, MAE or latent cosine cannot be attributed to quantization alone.'))
+ if(a.unstable?.length)warnings.push(tr('同じ重みで生成結果が変化した形式　','Different output from the same weights — ')+a.unstable.map(k=>names[k]).join(', '))
+ if(a.unverified?.length)warnings.push(tr('元モデル未照合のため参考値です。','Unverified model origin. Treat these metrics as provisional.'))
+ if(v.ctq_busy?.length)warnings.push(tr('他の GPU 処理を検出したため ctq の変換時間を除外しました。','ctq conversion time excluded due to other GPU activity.'))
+ $('reliability').hidden=!warnings.length
+ put('reliability',warnings.join(' '))
+ const list=$('evidenceRows')
+ list.replaceChildren()
+ const line=(title,value,alert=false)=>{
+  const p=document.createElement('p'),strong=document.createElement('strong')
+  strong.textContent=title;p.append(strong,document.createTextNode('  '+value));list.append(p)
+  if(alert)p.className='changed'
+ }
+ const field=k=>({conditioning:tr('テキスト条件','conditioning'),noise:tr('初期ノイズ','noise'),latent:tr('潜在表現','latents'),pixels:tr('復号画素','pixels')})[k]||k
+ const stages=changes=>changes.map(x=>names[x.mode]+' · '+tr('作例','scene ')+x.scene+' · '+tr(x.repeat+'回目','run '+x.repeat)+' → '+x.fields.map(field).join(', ')).join('\n')
+ put('reproTitle',tr('再現性の確認','Reproducibility'))
+ line(tr('計算設定','Execution'),v.deterministic?tr('再現性優先','Deterministic PyTorch'):tr('通常','Standard'))
+ put('moreProof',tr('照合値・実行環境・各回の数値','Digests, environment and individual trials'))
+ const unverified=Object.keys(v.origins).filter(m=>v.origins[m]==='unverified')
+ if(unverified.length)line(tr('元モデル未照合','Unverified origin'),unverified.map(k=>names[k]).join(', '),true)
+ if(v.control?.seed!=null)line('ctq',v.control.device.toUpperCase()+' · '+tr('変換シード ','conversion seed ')+v.control.seed+' · '+v.control.format)
+ else if(v.control?.device==='external')line(tr('比較用 INT8','INT8 reference'),tr('外部ファイル。変換方法は未確認です。','External file. Conversion method not verified.'))
+ const trials=d.repeats||1
+ if(trials>1){
+  const diff=d.differences||[]
+  line(tr('繰り返し','Repeated inference'),diff.length?stages(diff):tr(trials+'回ともテキスト条件・初期ノイズ・潜在表現・復号画素が一致しました。','Conditioning, noise, latents and pixels match in all '+trials+' runs.'),!!diff.length)
+  line(tr('集計方法','Summary'),tr('時間は各作例の中央値、VRAM は全試行の最大値、画質と画像は初回の結果です。','Median time per scene, peak VRAM across trials, first trial for quality and previews.'))
+ }else line(tr('繰り返し','Repeated inference'),tr('1回のみ。実行内の再現性は未確認です。','One trial. Within-run consistency was not tested.'))
+ if(prev){
+  line(tr('同じ生成条件の前回記録','Previous matching inputs and sampling settings'),prev.id)
+  if(prev.software.length)line(tr('環境の違い','Environment changes'),prev.software.join(' · '),true)
+  if(!prev.same_ctq)line('ctq',tr('比較用モデルの作成条件が異なります。','Reference creation settings differ.'),true)
+  for(const [mode,delta] of Object.entries(prev.tensors)){
+   line(names[mode],delta.count?tr(delta.count+' テンソルに差があります。','Changed tensors: '+delta.count):tr(v.weights[mode].count+' テンソルが一致','All '+v.weights[mode].count+' tensors match'),!!delta.count)
+   if(delta.count){
+    const fold=document.createElement('details'),title=document.createElement('summary'),text=document.createElement('pre')
+    title.textContent=tr('異なるテンソル名','Changed tensor names');text.textContent=delta.changed.join('\n')
+    fold.append(title,text);list.append(fold)
+   }
+  }
+  line(tr('共通モデルの初回生成','First trial for shared models'),prev.stages.length?stages(prev.stages):tr('各段階の照合値が一致しました。','Digests match at each stage.'),!!prev.stages.length)
+ }else line(tr('前回との比較','Previous run'),tr('同じ入力と生成条件を記録した比較結果はありません。','No previous result with matching inputs and sampling settings.'))
+ put('digests',['BF16   '+v.source,...Object.entries(v.inputs).map(([k,x])=>k+'   '+x),
+  ...Object.entries(v.weights).map(([k,x])=>names[k]+'   '+x.digest),
+  ...Object.entries(v.software).filter(([k])=>k!=='uuid').map(([k,x])=>k+'   '+(x??'—')),
+  ...(v.ctq_seconds!=null?['ctq   '+v.ctq_seconds+' s']:[]),
+  '',...(d.trials||[]).map(r=>[r.repeat,r.scene,names[r.mode],(r.psnr??'∞')+' dB','MAE '+r.mae,'cos '+r.cos,d.busy.length?'—':r.seconds+' s'].join(' · '))].join('\n'))
+}
+function render(){
+ evidence()
+ color()
+ if(!hasImages){$('controls').style.display='none';$('stack').hidden=true}
+ document.documentElement.lang=$('lang').value
+ put('model',d.source);put('spec',[d.gpu,d.size+' × '+d.size,d.steps+' steps','Euler / simple','CFG '+d.cfg,'Shift 5'].join('   ·   '))
+ if(d.ctq_device)$('spec').append('   ·   '+(d.ctq_device==='existing'?tr('外部 INT8','External INT8'):'ctq '+d.ctq_device.toUpperCase()))
+ put('summary',tr(d.tests.length+'枚の比較','Summary · '+d.tests.length+' images'))
+ const table=$('stats');table.replaceChildren()
+ const row=(cells,head=false)=>{const r=table.insertRow();for(const v of cells){const td=document.createElement(head?'th':'td');td.textContent=v;r.append(td)}return r}
+ row([tr('形式','Format'),tr('時間の中央値','Median time'),tr('平均 PSNR','Mean PSNR'),tr('平均 MAE','Mean MAE'),tr('潜在の平均類似度','Mean latent cosine'),tr('ピーク VRAM','Peak VRAM')],true)
+ for(const m of modes){
+  const list=d.records.filter(x=>x.mode===m),col=k=>list.map(x=>x[k])
+  row([names[m],d.busy.length?'—':median(col('seconds')).toFixed(2)+' s',col('psnr').includes(null)?'∞':mean(col('psnr')).toFixed(2)+' dB',mean(col('mae')).toFixed(2),mean(col('cos')).toFixed(4),Math.max(...col('gib')).toFixed(2)+' GiB']).className=m
+ }
+ put('note',tr('BF16との一致度はPSNRが高く、MAEが低いほど良好です。時間は準備後のサンプリングのみ。VRAMはPyTorchの割り当て量です。','Higher PSNR and lower MAE indicate closer agreement with BF16. Warm sampling times only. VRAM is peak PyTorch allocation.')+(d.busy.length?tr(' 他のGPU処理を検出したため時間は無効です。',' Timings invalid due to GPU contention.'):''))
+ put('compare',hasImages?tr('作例を比較','Compare images'):tr('計測データのみ','Metrics only'));put('help',tr('境界を左右にドラッグ','Drag to compare'))
+ const old=$('scene').selectedIndex
+ $('scene').replaceChildren(...d.tests.map((v,i)=>new Option(tr('作例 ','Scene ')+(i+1),i)))
+ $('scene').selectedIndex=Math.max(0,old);images()
+}
+for(const key of ['left','right']){
+ $(key).replaceChildren(...modes.map(k=>new Option(names[k],k)))
+ $(key).onchange=pair
+}
+$('right').value=modes.at(-1);$('slider').oninput=e=>$('stack').style.setProperty('--pos',e.target.value+'%')
+$('scene').onchange=images;$('lang').onchange=render;render()
+</script></html>
