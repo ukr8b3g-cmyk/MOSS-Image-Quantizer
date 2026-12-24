@@ -49,6 +49,17 @@ def normalize(values):
         if c[k]: c[k]=str(Path(c[k]))
     return c
 
+# Legacy comparison records can still be viewed. Never reinterpret a pending
+# comparison as permission to save large checkpoints.
+def export_options(values):
+    return {k:v for k,v in values.items() if k in
+        ('source','dest','name','modes','auto','cal','calsteps','calsize','rows','cfg','seed','te','theme','lang')}
+
+def conversion(values,*,history=False):
+    if not history and (values.get('action','save')!='save' or values.get('compare') or values.get('reuse')):
+        raise ValueError('Only conversion is supported. Reload the page / 変換専用です。画面を再読み込みしてください')
+    return normalize(export_options(values))
+
 def validate(c,existing=False):
     if not c['modes'] or len(set(c['modes']))!=len(c['modes']) or not set(c['modes'])<=FORMATS.keys(): raise ValueError('Select output / 形式を選択してください')
     if not Path(c['dest']).is_absolute(): raise ValueError('Absolute path required / 保存先は絶対パスで指定してください')

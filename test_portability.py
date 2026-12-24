@@ -112,10 +112,13 @@ class Cases(unittest.TestCase):
         with patch.object(app,'prefs',prefs),patch.object(app,'pending',[]),patch.object(app,'paused',True),\
              patch.object(app,'DATA',self.root/'prefs.json'),patch.object(app,'RUNS',self.root/'new'/'runs'),\
              patch.object(app,'diagnosis',diagnosis()),patch.object(app.devices,'discover',return_value=[CARD]):
-            app.start(c)
-            self.assertFalse(read_json(app.DATA)['config']['allow_unverified'])
-            self.assertTrue(app.pending[0]['c']['allow_unverified'])
-            self.assertTrue(app.RUNS.is_dir())
+            with self.assertRaisesRegex(ValueError,'Only conversion'):app.start(c)
+            self.assertFalse(app.pending)
+            self.assertFalse(app.RUNS.exists())
+            from settings import conversion
+            reuse=conversion(c,history=True)
+            self.assertEqual(reuse['action'],'save')
+            self.assertFalse(reuse['allow_unverified'] or reuse['baseline'])
 
     def test_invalid_digest_or_torn_file(self):
         model(self.ref,quant=True,meta={'moss_source_sha256':'0'})
@@ -232,6 +235,25 @@ class Cases(unittest.TestCase):
         saved=dict(python=str(venv),comfy='',ctq='',gpu='cpu')
         with patch.dict(os.environ,{},clear=True),patch.object(environment,'candidates',return_value=[dict(comfy=str(root))]):
             self.assertEqual(environment.initial(saved)[0],saved)
+
+    def test_another_drive_portable_and_matrix(self):
+        drive=self.root/'other volume'
+        portable=drive/'AI/ComfyUI_windows_portable_nvidia/ComfyUI'
+        matrix=drive/'StabilityMatrix/Data/Packages/Custom name'
+        for p in (portable,matrix):
+            (p/'comfy').mkdir(parents=True)
+            for f in ['comfy/sd.py','folder_paths.py','execution.py']:(p/f).touch()
+        partial=matrix.parent/'Embedded library'
+        (partial/'comfy').mkdir(parents=True)
+        (partial/'comfy/sd.py').touch()
+        exe=portable.parent/'python_embeded/python.exe'
+        exe.parent.mkdir()
+        exe.touch()
+        with patch.object(environment,'fixed_roots',return_value=[drive]):
+            found={x['comfy']:x['python'] for x in environment.candidates()}
+        self.assertEqual(found[str(portable)],str(exe))
+        self.assertIn(str(matrix),found)
+        self.assertNotIn(str(partial),found)
 
     def test_below_minimum_vram_points_to_simple_export(self):
         py=self.root/'python.exe'

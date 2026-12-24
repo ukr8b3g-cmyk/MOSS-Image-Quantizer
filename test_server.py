@@ -26,6 +26,7 @@ def main(folder):
         d['config']=values
         if not values['python']:
             d.update(python=False,errors=['Missing Python'])
+        if not values['comfy']:d['features']['moss']=False
         if values['gpu']=='cpu':
             d.update(cuda=False,compare=False,ctq_cuda=False)
             d['formats']={k:k in ('fp8','int8') for k in d['formats']}

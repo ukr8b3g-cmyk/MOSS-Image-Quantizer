@@ -1,15 +1,12 @@
 """Private Comfy inference process. No server, custom nodes or running UI touched."""
-import os, sys, time, gc, statistics, math
+import os, sys, gc
 if not os.environ.get('MOSS_COMFY'):
     raise RuntimeError('Select ComfyUI / 実行環境で ComfyUI を指定してください')
 sys.path.insert(0,os.environ['MOSS_COMFY'])
 import torch as t
-import numpy as np
-from PIL import Image
 import comfy.model_management as mm
 import comfy.sd as sd
 import comfy.sample as sample
-import comfy.utils
 from codec import rotate
 from comfy_kitchen.backends.eager import quantization as q
 
@@ -38,13 +35,12 @@ def encode_text(c,texts,progress):
     release()
     return cond
 
-def generate(model,cond,prompt,c,size,steps,seed,callback,inputs=None):
-    if inputs is None:
-        latent=t.zeros(1,128,size//16,size//16)
-        noise=sample.prepare_noise(latent,seed)
-    else:latent,noise=inputs
-    return sample.sample(model,noise,steps,c['cfg'],'euler','simple',cond[prompt],cond[''],latent,
-                         disable_pbar=True,seed=seed,callback=callback).cpu()
+def collect_activations(model,cond,prompt,c,size,steps,seed,callback):
+    """Run the calibration trajectory only. Hooks consume inputs, no output latent is retained."""
+    latent=t.zeros(1,128,size//16,size//16)
+    noise=sample.prepare_noise(latent,seed)
+    sample.sample(model,noise,steps,c['cfg'],'euler','simple',cond[prompt],cond[''],latent,
+                  disable_pbar=True,seed=seed,callback=callback)
 
 def sensitivity(net,probes,cfg,progress):
     """Re-run each o projection and its downstream blocks. Inputs saved pre-mutation."""
@@ -136,7 +132,7 @@ def calibrate(c,cond,progress):
                 nonlocal step
                 step=i+1
                 progress('cal',scene*steps+step,len(c['cal'])*steps,'BF16')
-            generate(model,cond,prompt,c,c['calsize'],steps,c['seed']+10000+scene,callback)
+            collect_activations(model,cond,prompt,c,c['calsize'],steps,c['seed']+10000+scene,callback)
             for key,chunks in rows.items():
                 rows[key]=[t.cat(chunks).cpu()] if all(x.device.type=='cuda' for x in chunks) else [t.cat([x.cpu() for x in chunks])]
     finally:
@@ -144,89 +140,3 @@ def calibrate(c,cond,progress):
     if len(rows)!=168:raise ValueError(f'Calibration hooks: {len(rows)}/168')
     scores=sensitivity(net,probes,c['cfg'],progress) if rank else []
     return {k:v[0] for k,v in rows.items()},scores
-
-
-def benchmark(c,cond,models,run,progress,monitor,proof):
-    from proof import tensor_digest,fingerprint,compare_stages
-    send=progress
-    def progress(*event):
-        if monitor.busy:
-            raise RuntimeError('GPU conflict, sampling stopped / 別の GPU 処理または監視エラーを検出し、計測を中止しました '+str(sorted(monitor.busy)))
-        send(*event)
-    measured={}
-    def conditioning(text):
-        pairs=[]
-        for prompt in (text,''):
-            for tensor,extra in cond[prompt]:
-                pairs.append([tensor_digest(tensor),{k:tensor_digest(v) for k,v in extra.items() if t.is_tensor(v)}])
-        return fingerprint(pairs)
-    embeddings=[conditioning(text) for text in c['tests']]
-    total=c['repeats']*len(models)*len(c['tests'])
-    for trial in range(1,c['repeats']+1):
-        for label,path in models.items():
-            progress('load',0,1,label)
-            model=sd.load_diffusion_model(str(path),disable_dynamic=True)
-            net=model.model.diffusion_model
-            fmts={}
-            for block in net.layers:
-                for proj in block.proj.values():
-                    fmt=getattr(proj,'quant_format',None) or 'bf16'
-                    fmts[fmt]=fmts.get(fmt,0)+1
-            if label!='bf16' and fmts.get('bf16')==168:raise RuntimeError('Quantized layout not loaded')
-            progress('warm',0,1,label)
-            generate(model,cond,c['tests'][0],c,c['size'],2,c['seed'],lambda j,*_:progress('warm',j+1,2,label))
-            t.cuda.synchronize()
-            progress('sample',0,len(c['tests'])*c['steps'],label)
-            for i,prompt in enumerate(c['tests']):
-                def cb(j,*_):progress('sample',i*c['steps']+j+1,len(c['tests'])*c['steps'],label)
-                seed=c['seed']+i
-                initial=t.zeros(1,128,c['size']//16,c['size']//16)
-                noise=sample.prepare_noise(initial,seed)
-                digest=tensor_digest(noise)
-                t.cuda.reset_peak_memory_stats()
-                t.cuda.synchronize()
-                start=time.perf_counter()
-                latent=generate(model,cond,prompt,c,c['size'],c['steps'],seed,cb,inputs=(initial,noise))
-                t.cuda.synchronize()
-                duration=time.perf_counter()-start
-                row=dict(mode=label,scene=i+1,repeat=trial,seconds=round(duration,4),
-                         gib=round(t.cuda.max_memory_allocated()/2**30,3),formats=fmts,seed=seed,
-                         noise=digest,conditioning=embeddings[i],latent=tensor_digest(latent))
-                measured[trial,i,label]=(row,latent)
-                print(label,trial,i,duration,fmts,flush=True)
-            del model,net,block,proj
-            release()
-    progress('decode',0,total,'VAE')
-    vae=sd.VAE(sd=comfy.utils.load_torch_file(c['vae'],safe_load=True))
-    trials=[]
-    # One reference per prompt and repetition. Only the first repetition produces PNGs.
-    for trial in range(1,c['repeats']+1):
-        for i in range(len(c['tests'])):
-            ref_row,ref_latent=measured[trial,i,'bf16']
-            for label in models:
-                row,latent=measured[trial,i,label]
-                if row['noise']!=ref_row['noise']:raise ValueError('Initial noise mismatch / 初期ノイズが一致しません')
-                pixels=vae.decode(latent).float().cpu()[0].clamp(0,1)
-                if not t.isfinite(pixels).all() or pixels.std()<1e-5:raise ValueError('Invalid image')
-                file=None
-                if trial==1 and c.get('images',True):
-                    file=f'{label}-{i+1}.png'
-                    Image.fromarray((pixels*255).round().byte().numpy()).save(run/file)
-                if label=='bf16':ref=pixels
-                diff=pixels-ref
-                mse=float(diff.square().mean())
-                cosine=float(t.nn.functional.cosine_similarity(latent.double().flatten(),ref_latent.double().flatten(),dim=0).clamp(-1,1))
-                row.update(pixels=tensor_digest(pixels),psnr=round(-10*math.log10(mse),3) if mse else None,
-                           mae=round(float(diff.abs().mean())*255,4),cos=round(cosine,6),file=file)
-                trials.append(row)
-                progress('decode',len(trials),total,label)
-    records=[]
-    for label in models:
-        for i in range(len(c['tests'])):
-            group=[measured[trial,i,label][0] for trial in range(1,c['repeats']+1)]
-            # The preview and quality columns describe the first trial, never a composite image.
-            records.append(dict(group[0],seconds=round(statistics.median(r['seconds'] for r in group),4),
-                                gib=max(r['gib'] for r in group)))
-    differences=compare_stages(records,trials)
-    return dict(records=records,trials=trials,repeats=c['repeats'],differences=differences,verification=proof,
-                gpu=t.cuda.get_device_name(),torch=str(t.__version__),busy=sorted(monitor.busy))

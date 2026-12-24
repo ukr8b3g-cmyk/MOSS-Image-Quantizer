@@ -144,7 +144,7 @@ class Jobs(unittest.TestCase):
         with patch.object(app,'DATA',self.root/'prefs.json'),patch.object(app,'prefs',dict(config=defaults(),recent=[],destinations=[],presets={})),patch.object(app,'pending',[]),patch.object(app,'paused',True):
             app.preferences(dict(theme='light',lang='en'))
             self.assertEqual(read_json(app.DATA)['config']['theme'],'light')
-            c=dict(self.c,action='save',lang='en',theme='light')
+            c=normalize(dict(self.c,action='save',lang='en',theme='light'))
             self.assertFalse(app.RUNS.exists())
             key=app.start(c)
             self.assertTrue(app.RUNS.is_dir())
@@ -153,80 +153,53 @@ class Jobs(unittest.TestCase):
             app.control(dict(op='remove',id=key))
             self.assertEqual(app.pending,[])
 
-    def exercise_worker(self,failure=False):
-        # Use the real file planner, tracker events, cancellation and cleanup, but replace CUDA work.
-        c=dict(self.c,runtime=environment.require(self.c,plan(self.c),diagnosis()))
-        write_json(self.root/'config.json',c)
-        def fake_ctq(src,out,progress,created,device,seed,runtime,monitor):
-            self.assertEqual(seed,8531)
-            self.assertEqual(device,c['ctq_device'])
-            model(out,quant=True)
-            created(out)
-        def fake_export(c,out,rows,protect,progress,created,device,source_hash):
+    def test_legacy_comparison_is_not_executed(self):
+        for action in ('both','compare'):
+            with self.assertRaisesRegex(ValueError,'Only conversion'):
+                worker.run_job({'action':action},self.root)
+        self.assertEqual(list(self.dest.iterdir()),[])
+
+    def exercise_worker(self,mode='hq',failure=False):
+        c=normalize(dict(self.c,action='save',modes=[mode],vae='',baseline=''))
+        c['runtime']=environment.require(c,plan(c),diagnosis())
+        def export(c,out,rows,protect,progress,device,source_hash):
             self.assertEqual(len(source_hash()),64)
-            model(out['hq'],quant=True)
-            created(out['hq'])
-            return {'hq':168}
-        def fake_benchmark(c,cond,models,run,progress,monitor,proof):
-            self.assertTrue(all(Path(p).is_file() for p in models.values()))
-            self.assertEqual('ctq' in models,c['include_ctq'])
             if failure:raise RuntimeError('simulated failure')
-            r=result()
-            r['records']=[v for v in r['records'] if v['mode'] in models]
-            return r
+            model(out[mode],quant=True)
+            return {mode:168}
         with ExitStack() as stack:
             t=MagicMock()
             t.inference_mode.return_value=nullcontext()
             e=MagicMock()
             e.execution_info.return_value={'attention':'mock'}
             e.calibrate.return_value=({},[])
-            e.benchmark=fake_benchmark
-            stack.enter_context(patch.dict('sys.modules',{'torch':t,'engine':e,'codec':MagicMock(export=fake_export)}))
-            for name,val in [('baseline',fake_ctq),('idle',lambda *_:True),('Monitor',MagicMock()),
-                             ('query',lambda *_:[CARD]),('selected_luid',lambda:None)]:
-                stack.enter_context(patch.object(worker,name,val))
-            worker.Monitor.return_value.busy=set()
-            stack.enter_context(patch.object(worker.time,'sleep'))
+            stack.enter_context(patch.dict('sys.modules',{'torch':t,'engine':e,'codec':MagicMock(export=export)}))
+            stack.enter_context(patch.object(worker,'wait_for_gpu'))
+            stack.enter_context(patch.dict(os.environ,{}))
             stack.enter_context(redirect_stdout(StringIO()))
             worker.run_job(c,self.root)
+            self.assertEqual(e.calibrate.call_count,int(mode=='hq'))
+            self.assertEqual(e.encode_text.call_count,int(mode=='hq'))
+            e.benchmark.assert_not_called()
+            self.assertTrue(paths(c)[mode].exists())
+            self.assertTrue((self.root/'layers.json').is_file())
+            self.assertEqual(read_json(self.root/'verification.json')['origins'],{mode:'created'})
+            for f in ('report.html','results.json','cleanup.json'):
+                self.assertFalse((self.root/f).exists())
+            self.assertFalse(list(self.root.glob('*.png')))
 
-    def test_worker_metrics_only(self):
+    def test_worker_hq_calibrates_only(self):
         self.exercise_worker()
-        self.assertTrue((self.root/'report.html').exists())
-        self.assertTrue((self.root/'layers.json').exists())
-        self.assertEqual(len(read_json(self.root/'cleanup.json')),2)
-        self.assertEqual(list(self.dest.iterdir()),[])
-        self.assertFalse(list(self.root.glob('*.png')))
 
-    def test_bf16_comparison_without_ctq(self):
-        self.assertFalse(defaults()['include_ctq'])
-        self.assertTrue(normalize({'action':'compare'})['include_ctq'])
-        self.c=normalize(dict(self.c,include_ctq=False,baseline='missing.safetensors'))
-        self.assertFalse(self.c['baseline'])
-        p=plan(self.c)
-        self.assertEqual(p['temporary'],5.41)
-        self.assertEqual(Progress(self.c,p).models,['bf16','hq'])
-        d=dict(diagnosis(),ctq_cpu=False,ctq_cuda=False)
-        self.assertEqual(environment.require(self.c,p,d)['device'],'cuda')
-        self.exercise_worker()
-        self.assertIsNone(read_json(self.root/'verification.json')['control'])
-        self.assertEqual(list(read_json(self.root/'hashes.json')),['hq'])
-        self.assertEqual(len(read_json(self.root/'cleanup.json')),1)
-        self.assertNotIn('"ctq_device":',(self.root/'report.html').read_text(encoding='utf8'))
-        self.assertFalse(list(self.dest.iterdir()))
+    def test_worker_int8_skips_calibration(self):
+        self.exercise_worker('int8')
 
-    def test_cuda_worker_waits_before_ctq(self):
-        self.c['ctq_device']='cuda'
-        with patch.object(worker,'print',create=True) as output:
-            self.exercise_worker()
-        events=[json.loads(call.args[0][1:])[0] for call in output.call_args_list]
-        self.assertLess(events.index('wait'),events.index('ctq'))
-        self.assertIn('"ctq_device": "cuda"',(self.root/'report.html').read_text(encoding='utf8'))
-        self.assertEqual(list(self.dest.iterdir()),[])
+    def test_worker_fp8_skips_calibration(self):
+        self.exercise_worker('fp8')
 
     def test_worker_error(self):
         with self.assertRaisesRegex(RuntimeError,'simulated failure'):
-            self.exercise_worker(True)
+            self.exercise_worker(failure=True)
         self.assertEqual(list(self.dest.iterdir()),[])
 
 if __name__=='__main__':unittest.main(verbosity=2)

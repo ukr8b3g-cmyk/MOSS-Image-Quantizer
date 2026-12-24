@@ -11,7 +11,7 @@
 button,select,summary,a,label.check,label.option{cursor:pointer}
 input:not([type=checkbox]),select,textarea,.button,button{background:var(--input);border:1px solid var(--edge);border-radius:8px;padding:9px 11px}
 input:not([type=checkbox]),textarea{width:100%}input[type=checkbox]{accent-color:var(--primary);margin:0;width:17px;height:17px;flex:none}
-a,button{color:var(--text);text-decoration:none}.button,button,h2,h3,.brand,nav,.toolbar,.check,.flow,.row,.path,.segmented,.drop,.metric,.sizeHead{display:flex;align-items:center;gap:10px}
+a,button{color:var(--text);text-decoration:none}.button,button,h2,h3,.brand,nav,.toolbar,.check,.flow,.row,.path,.drop,.metric,.sizeHead{display:flex;align-items:center;gap:10px}
 button,.button{font-weight:600;justify-content:center;font-size:14px;gap:7px;padding:8px 13px;line-height:1.45;white-space:nowrap;background:var(--elev)}
 button:hover:not(:disabled),.button:hover,select:hover{border-color:var(--accent);color:var(--accent)}
 button:disabled,select:disabled{opacity:.52;cursor:default}
@@ -35,9 +35,7 @@ em{font:600 14px/26px "Segoe UI",sans-serif;text-align:center;width:26px;border-
 section,dialog{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:15px;margin-bottom:16px;padding:20px 22px}
 section:last-child{margin-bottom:0}p{margin-top:8px;overflow-wrap:anywhere}.plain,.plain:hover:not(:disabled){background:none;border:0;color:var(--accent);padding:2px;font-size:13px}
 .plain:hover:not(:disabled){text-decoration:underline}.actionBar{margin-bottom:17px}
-.segmented{padding:4px;gap:3px;background:var(--panel);border-radius:10px;border:1px solid var(--line)}
-.segmented button{border-color:transparent;padding:7px 17px;color:var(--muted);background:transparent;border-radius:7px}
-.segmented button[aria-pressed=true]{color:var(--accent);background:var(--tint);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+#calHint{color:var(--muted);font-size:13px;margin:14px 0 0;line-height:1.65}
 #catalog{gap:6px;flex-wrap:wrap;justify-content:flex-end}#catalog button{padding:4px 14px;border-radius:7px;font-size:13px}
 #catalog [aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--tint)}
 .drop{border:1px dashed var(--edge);border-radius:10px;background:var(--input);padding:15px;gap:14px;margin-top:14px}
@@ -97,18 +95,18 @@ progress:indeterminate{appearance:auto}
 dialog{margin:auto;color:inherit;width:min(460px,95%)}dialog::backdrop{background:#030916a6}#presetList{overflow-wrap:anywhere}
 @media(max-width:1030px){
 .wrap{padding-inline:16px}.columns{gap:14px;grid-template-columns:minmax(0,1fr) 310px}section{padding:16px}nav{gap:5px}.top{gap:10px}h1{font-size:17px}
-.segmented button{padding:7px 12px}#formats{grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr))}
+#formats{grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr))}
 }
 @media(max-width:870px){
 .top{flex-wrap:wrap;padding-top:12px;gap:7px}nav{order:3;width:100%;height:46px;justify-content:center;gap:6vw}.columns{grid-template-columns:1fr}aside{position:static;max-height:none;overflow:visible}
 #formats{grid-template-columns:1fr 1fr}main{padding-top:16px}.actionBar{flex-wrap:wrap}
 }
 @media(max-width:600px){
-.wrap{padding-inline:12px}section{padding:15px}.segmented{flex:1;justify-content:space-between}.segmented button{font-size:13px;padding:6px 7px;flex:1}#formats{grid-template-columns:1fr}
+.wrap{padding-inline:12px}section{padding:15px}#formats{grid-template-columns:1fr}
 .brand{gap:5px}.brand svg{width:25px}h1{font-size:15px}.toolbar{gap:3px}.toolbar select{font-size:12px;padding:3px}.icon{width:30px}
 nav{gap:1vw;justify-content:space-around}nav button{font-size:14px;padding:0 4px;gap:4px}
 .drop{padding:10px;flex-wrap:wrap;gap:10px}.drop>svg:not([width]){display:none}.drop strong{font-size:14px}
-#presetBtn{font-size:12px;padding:6px 8px}.actionBar{justify-content:flex-end}.actionBar>div{flex-basis:100%}
+#presetBtn{font-size:12px;padding:6px 8px}.actionBar h2{font-size:16px}
 .row{flex-wrap:wrap}.path button{padding:8px}.path input{font-size:14px}
 #catalog button{padding:4px 9px}#matrix{grid-template-columns:105px repeat(42,26px)}#matrix b{position:sticky;left:0;background:var(--panel);z-index:1;height:100%;display:flex;align-items:center}
 }

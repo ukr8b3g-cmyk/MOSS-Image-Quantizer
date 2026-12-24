@@ -18,7 +18,7 @@
 </defs></svg>
 <header><div class="wrap top">
 <div class="brand"><svg width="34" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="#6996ff" d="M1 24l17 9 17-9-6-3-11 6-11-6z"/><path fill="#9cbaff" d="M1 17l17 9 17-9-6-3-11 6-11-6z"/><path fill="#618cff" d="M1 10l17-9 17 9-17 9z"/><path fill="#c9dbff" d="M1 10l17-9v18z"/></svg><h1>MOSS <span>Image Quantizer</span></h1></div>
-<nav><button data-page="convert" aria-pressed="true"><svg><use href="#sliders"/></svg><span data-t="変換・比較|Convert"></span></button>
+<nav><button data-page="convert" aria-pressed="true"><svg><use href="#sliders"/></svg><span data-t="量子化|Quantize"></span></button>
 <button data-page="history"><svg><use href="#time"/></svg><span data-t="実行履歴|History"></span></button>
 <button data-page="analysis"><svg><use href="#spark"/></svg><span data-t="モデル分析|Analysis"></span></button></nav>
 <div class="toolbar"><button id="settings" class="icon" data-label="実行環境|Environment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.3 3 .6-1h4.2l.6 2 2 .9 2-.9 2 3.5-1.4 1.7.2 2.3 1.9 1-.8 4-2.2.3-1.5 1.8.3 2.1-3.8 1.4-1.2-1.8H9.9l-1.5 1.4-3.3-2.3.7-2-1.2-2-2.1-.7-.2-4 2-.9 1.1-2-.6-2.1 3.5-2.1 1.6 1Z"/><circle cx="12" cy="12" r="3.7"/></svg></button><button id="theme" class="icon"></button><select id="lang" aria-label="言語 / Language"><option value="ja">日本語</option><option value="en">English</option></select><button id="quit" class="icon" data-label="終了|Quit"><svg><use href="#power"/></svg></button></div>
@@ -30,8 +30,7 @@
 <div id="convert" class="page">
 <div class="columns">
 <div class="inputs">
-<div class="row actionBar"><div id="actions" class="segmented">
-<button data-action="save" data-t="変換して保存|Convert & save"></button><button data-action="both" data-t="変換＋比較|Save & compare"></button><button data-action="compare" data-t="比較のみ|Compare only"></button></div>
+<div class="row actionBar"><h2 data-t="量子化して保存|Quantize and save"></h2>
 <button id="presetBtn"><svg><use href="#sliders"/></svg><span data-t="プリセット|Presets"></span></button></div>
 <section>
 <div class="row"><h2><em>1</em><span data-t="入力モデル|Input model"></span></h2><div id="catalog" class="row"></div></div>
@@ -42,6 +41,7 @@
 <section>
 <div class="row"><h2><em>2</em><span data-t="量子化形式|Formats"></span></h2><small data-t="複数選択可|Select one or more"></small></div>
 <div id="formats"></div>
+<p id="calHint"></p>
 <details id="calOptions"><summary data-t="キャリブレーションと詳細設定|Calibration and advanced settings"></summary>
 <div id="sensitivity"><label class="check"><input id="auto" type="checkbox"><span data-t="Balanced の保護層を自動選択|Automatically select protected layers for Balanced"></span></label>
 <p data-t="先頭のプロンプトで42か所の感度を測り、上位12か所をBF16で保持します。オフの場合、照合済みの公式 SFT には SFT 配分、それ以外には Base 配分を使います。|Use the first prompt to measure 42 attention outputs and retain the top 12 in BF16. Otherwise only the exact SFT reference uses its preset. All other files use the Base preset."></p></div>
@@ -52,30 +52,7 @@
 <div class="row"><h2><em>3</em><span id="destLabel"></span></h2><button class="plain" id="openDest"><svg><use href="#folder"/></svg><span data-t="開く|Open"></span></button></div>
 <div id="destRow"></div><div id="destHints" class="flow"></div>
 <div id="prefix"><label for="name" data-t="保存名の先頭部分|File name prefix"></label><div class="path"><input id="name" autocomplete="off"><button id="autoName" data-t="自動命名|Auto name"></button></div></div>
-<label class="check" id="reuseRow"><input id="reuse" type="checkbox"><span data-t="指定フォルダーの変換済みモデルを再利用|Use previously converted models in this folder"></span></label>
-<p id="destNote"></p></section>
-<section id="comparison">
-<h2><em>4</em><span data-t="比較条件|Comparison settings"></span></h2>
-<div class="grid" id="testGrid"></div>
-<label for="repeats" data-t="同じ条件での生成回数|Generation repeats"></label>
-<select id="repeats"><option value="1" data-t="1回（標準）|Once (default)"></option><option value="2" data-t="2回|Twice"></option><option value="3" data-t="3回|3 times"></option><option value="5" data-t="5回|5 times"></option></select>
-<p id="repeatHint" hidden data-t="同じ重みを毎回読み直し、初期ノイズ・潜在表現・復号画像を照合します。画像の保存は初回のみです。|Reload the same weights and check noise, latents and decoded pixels. Only the first set of images is saved."></p>
-<label class="check"><input id="deterministic" type="checkbox"><span data-t="再現性を優先して比較|Prioritize reproducibility"></span></label>
-<p id="detHint" hidden data-t="PyTorch の決定論的アルゴリズムを使用します。通常時と画像や速度が変わるため、同じ設定の結果だけを照合します。|Use deterministic PyTorch algorithms. Images and speed may change. Results are checked against runs with the same setting."></p>
-<label for="images" data-t="レポートに残す内容|Report contents"></label><select id="images"><option value="yes" data-t="計測データと比較画像|Metrics and images"></option><option value="no" data-t="計測データのみ|Metrics only"></option></select>
-<label class="check"><input type="checkbox" id="includeCtq"><span data-t="比較に ctq INT8 を追加|Include ctq INT8 in comparison"></span></label>
-<p id="controlInfo"></p>
-<details><summary data-t="プロンプト・VAE・追加の比較設定|Prompts, VAE and reference settings"></summary>
-<div id="testsText"></div><div id="baselineRow"></div>
-<div id="ctqOptions">
-<label for="ctqDevice" data-t="ctq 版の作成に使うデバイス|Device for creating the ctq reference"></label>
-<select id="ctqDevice"><option value="cpu" data-t="CPU（従来の比較基準）|CPU (original reference)"></option><option value="cuda" data-t="CUDA（GPU の空き待ちあり）|CUDA (wait for idle GPU)"></option></select>
-<label for="ctqSeed" data-t="ctq の変換シード|ctq conversion seed"></label><input id="ctqSeed" type="number" step="1" min="0" max="4294967295" value="8531">
-<p id="ctqDifference" hidden data-t="丸め誤差で CPU 版と重みが異なります。過去の結果と比較する場合は CPU を選んでください。|Rounding can change weights. Choose CPU to reproduce earlier comparisons."></p></div>
-<div id="vaeRow"></div></details>
-<label id="unverifiedRow" class="check" hidden><input type="checkbox" id="allowUnverified"><span data-t="元モデルを照合できない既存ファイルを今回だけ使用する|Allow files with unverified origin for this run only"></span></label>
-<p id="unverifiedNote" hidden></p>
-</section>
+<p id="destNote" data-t="形式名を末尾に追加します。既存ファイルは上書きしません。|The format suffix is added automatically. No overwriting."></p></section>
 </div>
 <aside>
 <section id="progressPanel" hidden>
@@ -86,7 +63,7 @@
 <div id="detail"></div><div id="liveStats"></div>
 <details><summary data-t="進行ログ|Activity log"></summary><div id="log"></div></details></div>
 <div id="outcome" role="status"></div>
-<div class="flow"><a class="button" target="_blank" id="reportLink" data-t="比較レポート|View report"></a><button id="openSaved" hidden><svg><use href="#folder"/></svg><span data-t="保存先を開く|Open output folder"></span></button><button id="cancel" data-t="中止|Cancel"></button><button id="hideJob" data-t="閉じる|Dismiss"></button></div>
+<div class="flow"><button id="openSaved" hidden><svg><use href="#folder"/></svg><span data-t="保存先を開く|Open output folder"></span></button><button id="cancel" data-t="中止|Cancel"></button><button id="hideJob" data-t="閉じる|Dismiss"></button></div>
 </section>
 <section id="queuePanel" hidden><div class="row"><h2 data-t="実行待ち|Queue"></h2><button id="hold"></button></div><div id="queue"></div></section>
 <section id="summary">
@@ -117,15 +94,14 @@
 
 <dialog id="environment" aria-labelledby="envTitle">
 <div class="row"><h2 id="envTitle" data-t="実行環境|Environment"></h2><div class="flow"><select id="envLang" aria-label="言語 / Language"><option value="ja">日本語</option><option value="en">English</option></select><button class="icon" id="closeEnv" data-label="閉じる|Close">✕</button></div></div>
-<p id="intro" data-t="いつも使う ComfyUI を確認してください。初回は診断後に設定を保存します。|Choose your ComfyUI installation. Check it once to save your settings."></p>
+<p id="intro" data-t="FP8・通常の INT8 には Python だけを指定できます。キャリブレーションが必要な形式には ComfyUI と対応する Python を選びます。|For FP8 and standard INT8, select a Python environment with the required packages. For calibration, also select ComfyUI and its Python."></p>
 <div class="row envHeading"><label for="installations" data-t="ComfyUI の候補|Detected installations"></label><button id="findEnv" class="plain" data-t="再検出|Scan again"></button></div>
 <select id="installations"></select>
-<div id="envComfy"></div>
+<div id="envComfy"></div><p data-t="Portable 版は展開先の親フォルダーも指定できます。モデルのコピーは不要です。|You can also select the extracted Portable folder. Models can stay where they are."></p>
 <div id="envPython"></div>
 <label for="gpuChoice" data-t="使用するデバイス|Processing device"></label>
 <select id="gpuChoice"></select>
-<details id="envMore"><summary data-t="ctq とモデルフォルダー（任意）|ctq and model folder (optional)"></summary>
-<div id="envCtq"></div><p data-t="ctq は比較用 INT8 の作成に使います。ctq.exe またはインストール先の python.exe を指定できます。|To build an INT8 reference, select ctq.exe or the python.exe where ctq is installed."></p>
+<details id="envMore"><summary data-t="モデルフォルダー（任意）|Model folder (optional)"></summary>
 <div id="envModels"></div><p data-t="モデルの検索先を追加します。変換画面からファイルを個別に指定することもできます。|Add a folder to search for models. You can also choose individual files on the Convert tab."></p>
 </details>
 <div id="diag" hidden><div class="row"><h3 data-t="診断結果|Diagnostics"></h3><button id="copyDiag" class="plain" data-t="結果をコピー|Copy results"></button></div><div id="diagRows"></div><details id="diagDetails"><summary data-t="バージョンと詳細|Versions and details"></summary><div id="diagLog"></div></details></div>

@@ -19,6 +19,21 @@ def local_path(value):
 def unique(paths):
     return list(dict.fromkeys(paths))
 
+def fixed_roots():
+    """Probe only known paths on local fixed volumes. Avoid network and removable drives."""
+    if os.name!='nt':return []
+    import ctypes
+    api=ctypes.windll.kernel32
+    mask=api.GetLogicalDrives()
+    roots=[Path(chr(65+i)+':/') for i in range(26) if mask & (1<<i)]
+    return [p for p in roots if api.GetDriveTypeW(str(p))==3]
+
+def search_bases():
+    paths=[ROOT,*ROOT.parents,Path.home(),Path.home()/'Documents',Path.home()/'Desktop',Path.home()/'Downloads']
+    for drive in fixed_roots():
+        paths.extend([drive,drive/'AI',drive/'StableDiffusion'])
+    return unique(paths)
+
 def libraries():
     candidates=[]
     cfg=Path(os.environ.get('APPDATA') or Path.home()/'AppData/Roaming')/'StabilityMatrix/library.json'
@@ -26,7 +41,7 @@ def libraries():
         p=json.loads(cfg.read_text(encoding='utf-8-sig')).get('LibraryPath')
         if p:candidates.append(Path(p))
     except (OSError,ValueError,AttributeError):pass
-    for base in unique([ROOT, *ROOT.parents, Path.home(),Path.home()/'Documents',Path.home()/'Desktop']):
+    for base in search_bases():
         candidates.extend((base/'StabilityMatrix'/'Data',base/'StabilityMatrix'))
         if base.name.lower()=='packages':candidates.append(base.parent)
     return unique(p for p in candidates if (p/'Packages').is_dir())
@@ -43,15 +58,23 @@ def python_options(root):
         for folder in ('python_embeded','python_embedded'):
             yield base/folder/'python.exe'
 
+def is_comfy_root(p):
+    # Bundled libraries in unrelated UIs can also include comfy/sd.py.
+    return all((p/part).is_file() for part in ('comfy/sd.py','folder_paths.py','execution.py'))
+
 def roots(extra=()):
     paths=list(extra)
-    for base in unique([ROOT,*ROOT.parents,Path.home(),Path.home()/'Documents',Path.home()/'Desktop',Path.home()/'Downloads']):
+    for base in search_bases():
         if (base/'comfy'/'sd.py').is_file():paths.append(base)
-        paths.extend([base/'ComfyUI',base/'ComfyUI_windows_portable'/'ComfyUI'])
+        paths.extend([base/'ComfyUI',base/'ComfyUI_windows_portable'/'ComfyUI',base/'ComfyUI_portable'/'ComfyUI'])
+        if not base.is_dir():continue
+        try:
+            paths.extend(p for p in sorted(base.glob('ComfyUI*')) if p.is_dir())
+        except OSError:pass
     for lib in libraries():
         try:paths.extend(sorted((lib/'Packages').glob('*'),key=lambda p:p.name.lower()))
         except OSError:pass
-    return unique(p for p in map(normalize_comfy,paths) if (p/'comfy'/'sd.py').is_file())
+    return unique(p for p in map(normalize_comfy,paths) if is_comfy_root(p))
 
 def site_paths(py):
     if not py:return []
@@ -67,7 +90,7 @@ def contains(path,*tokens):
 def comfy_features(root):
     cf=root/'comfy'
     sd=cf/'sd.py'
-    ok=(contains(sd,'MOSS_IMAGE','def load_diffusion_model(','disable_dynamic') and
+    ok=(is_comfy_root(root) and contains(sd,'MOSS_IMAGE','def load_diffusion_model(','disable_dynamic') and
         contains(cf/'ldm/moss_image/model.py','class MOSSImage','modulated_rms_norm'))
     q=cf/'quant_ops.py'
     return dict(moss=ok,int8=contains(q,'int8_tensorwise'),w6=contains(q,'w6a8_int8'),
@@ -99,9 +122,8 @@ def initial(saved=None):
     if not path and choices and 'comfy' not in prev:path=Path(choices[0]['comfy'])
     py=clean(os.environ.get('MOSS_PYTHON') or (prev.get('python') if not os.environ.get('MOSS_COMFY') else ''))
     if not py and path:py=next((str(p) for p in python_options(path) if p.is_file()),'')
-    ctq=clean(os.environ.get('MOSS_CTQ') or prev.get('ctq'))
-    if 'ctq' not in prev and not ctq:ctq=find_ctq(py)
-    cfg=dict(comfy=str(path or ''),python=py,ctq=ctq,
+    if not py and not path and 'python' not in prev:py=sys.executable
+    cfg=dict(comfy=str(path or ''),python=py,ctq='',
              gpu=clean(os.environ.get('MOSS_GPU') or prev.get('gpu')) or 'auto')
     return cfg,choices
 

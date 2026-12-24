@@ -19,7 +19,7 @@ const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
 const title=(node,str)=>{node.title=str;node.setAttribute('aria-label',str)}
 const alertUser=e=>{put('notice',e.message||String(e));$('notice').hidden=false;$('notice').scrollIntoView({block:'nearest'})}
 const phases={
- identify:'元モデルを照合中|Identifying source',hash:'テンソルを照合中|Checking tensors',start:'準備中|Starting',check:'入力を確認中|Checking input',ctq:'ctq 版を作成中|Creating ctq reference',wait:'GPU の空き待ち|Waiting for GPU',init:'環境を準備中|Initializing',text:'プロンプトを処理中|Encoding prompts',load:'モデルを読み込み中|Loading model',warm:'ウォームアップ|Warm-up',sample:'画像を生成中|Generating image',decode:'画像を評価中|Evaluating images',analyze:'層の構成を記録中|Recording layers',cal:'入力を収集中|Calibrating',rank:'感度を測定中|Measuring sensitivity',quant:'量子化中|Quantizing',save:'保存中|Saving',cleanup:'一時モデルを削除中|Removing temporary models',error:'失敗|Failed',cancelled:'中止しました|Cancelled',done:'完了|Complete',running:'実行中|Running',unknown:'未完了|Incomplete'}
+ identify:'元モデルを照合中|Identifying source',start:'準備中|Starting',check:'入力を確認中|Checking input',wait:'GPU の空き待ち|Waiting for GPU',init:'環境を準備中|Initializing',text:'プロンプトを処理中|Encoding prompts',load:'モデルを読み込み中|Loading model',analyze:'層の構成を記録中|Recording layers',cal:'キャリブレーション中|Calibrating',rank:'感度を測定中|Measuring sensitivity',quant:'量子化中|Quantizing',save:'保存中|Saving',cleanup:'一時モデルを削除中|Removing temporary models',error:'失敗|Failed',cancelled:'中止しました|Cancelled',done:'完了|Complete',running:'実行中|Running',unknown:'未完了|Incomplete'}
 const kinds={
  hq:['INT8 HQ','GPTQ で誤差を補正|GPTQ error compensation'],
  quality:['INT8 Quality','出力投影42層を BF16 で保持|Keep 42 attention outputs in BF16'],
@@ -29,42 +29,28 @@ const kinds={
  compact:['W4A8 Compact','4bit・6bit・INT8 で軽量化|4, 6 and 8 bits for smaller files']
 }
 const names=k=>kinds[k]?.[0]||({bf16:'BF16',ctq:'ctq INT8'})[k]||k
-const fields={source:'入力モデル|Input model',dest:'保存先|Destination',te:'テキストエンコーダー|Text encoder',vae:'VAE',baseline:'比較用 INT8（空欄なら ctq で作成）|INT8 reference (blank to build with ctq)',analysisPath:'分析するモデルのパス|Model path'}
-const nums={calsize:'解像度|Resolution',calsteps:'ステップ|Steps',rows:'抽出行数|Rows',size:'解像度|Resolution',steps:'ステップ|Steps',cfg:'CFG',seed:'シード|Seed'}
+const fields={source:'入力モデル|Input model',dest:'保存先|Destination',te:'テキストエンコーダー|Text encoder',analysisPath:'分析するモデルのパス|Model path'}
+const nums={calsize:'解像度|Resolution',calsteps:'ステップ|Steps',rows:'抽出行数|Rows',cfg:'CFG',seed:'シード|Seed'}
 const reportURL=id=>'/runs/'+id+'/report.html?lang='+$('lang').value+'&theme='+theme
-let state,theme,action,view='convert',sequence=0,pending=false,last={},plans,progressTimer,inspector,chosen=0,hiddenJob='',historyItems=[],alertVersion=0
+let state,theme,view='convert',sequence=0,pending=false,last={},plans,progressTimer,inspector,chosen=0,hiddenJob='',historyItems=[],alertVersion=0
 const selected=()=>Object.keys(kinds).filter(k=>$(k).checked)
 const savePrefs=data=>api('prefs',data)
 function read(){
- const c={lang:$('lang').value,theme,action,compare:action!=='save',name:$('name').value.trim(),modes:selected(),images:$('images').value==='yes',reuse:$('reuse').checked,auto:$('auto').checked}
+ const c={lang:$('lang').value,theme,name:$('name').value.trim(),modes:selected(),auto:$('auto').checked}
  for(const k in fields)if(k!=='analysisPath')c[k]=$(k).value.trim().replace(/^"|"$/g,'').replaceAll('/','\\')
  for(const k in nums)c[k]=$(k).valueAsNumber
- for(const k of ['cal','tests'])c[k]=$(k).value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
- if(action==='compare'&&!c.reuse)c.name=''
- c.include_ctq=$('includeCtq').checked
- if(!c.include_ctq)c.baseline=''
- c.ctq_device=$('ctqDevice').value
- c.ctq_seed=$('ctqSeed').valueAsNumber;c.repeats=Number($('repeats').value)
- c.allow_unverified=$('allowUnverified').checked
- c.deterministic=$('deterministic').checked
+ c.cal=$('cal').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
  return c
 }
 function apply(c){
- $('allowUnverified').checked=false
- action=c.action||action
  for(const k of Object.keys(fields).concat(Object.keys(nums),['name']))if(k in c)$(k).value=c[k]??''
- for(const k of ['cal','tests'])if(k in c)$(k).value=c[k].join('\n')
+ if(c.cal)$('cal').value=c.cal.join('\n')
  if(c.modes)for(const k in kinds)$(k).checked=c.modes.includes(k)
- for(const k of ['auto','reuse','deterministic'])if(k in c)$(k).checked=c[k]
- if('images' in c)$('images').value=c.images?'yes':'no'
- if('include_ctq' in c)$('includeCtq').checked=c.include_ctq
- if('ctq_seed' in c)$('ctqSeed').value=c.ctq_seed
- if('repeats' in c)$('repeats').value=c.repeats
- if('ctq_device' in c)$('ctqDevice').value=c.ctq_device
+ if('auto' in c)$('auto').checked=c.auto
  refresh()
 }
 function chooseSource(path){
- $('allowUnverified').checked=false;$('source').value=path;$('name').value='';$('baseline').value='';$('sourceField').hidden=true
+ $('source').value=path;$('name').value='';$('sourceField').hidden=true
  refresh()
 }
 function selectList(id,items,def,fn){
@@ -84,7 +70,7 @@ async function pick(key,name=''){
 async function usePath(k,path){
  if(k==='source')chooseSource(path)
  else if(k==='analysisPath')await analyzeFile(path)
- else{$('allowUnverified').checked=false;$(k).value=path;refresh()}
+ else{$(k).value=path;refresh()}
 }
 function drops(id,key){
  const node=$(id)
@@ -119,9 +105,9 @@ function setupFields(){
   row.append(el('b',name),el('span',state.sizes[k].toFixed(2)+' GB','size'));div.append(row,sub);l.append(box,div);$('formats').append(l)
  }
  for(const [k,s] of Object.entries(nums)){
-  const l=el('label'),a=el('span'),inp=el('input');a.dataset.t=s;inp.id=k;inp.type='number';inp.step=k.includes('size')?16:k==='cfg'?'any':1;inp.min=k==='seed'||k==='cfg'?0:inp.step;l.append(a,inp);$( ['rows','calsteps','calsize'].includes(k)?'calGrid':'testGrid').append(l)
+  const l=el('label'),a=el('span'),inp=el('input');a.dataset.t=s;inp.id=k;inp.type='number';inp.step=k.includes('size')?16:k==='cfg'?'any':1;inp.min=k==='seed'||k==='cfg'?0:inp.step;l.append(a,inp);$('calGrid').append(l)
  }
- for(const k of ['cal','tests']){
+ for(const k of ['cal']){
   const l=el('label'),ta=el('textarea');l.htmlFor=k;l.dataset.t='プロンプト（1行に1件）|Prompts (one per line)';ta.id=k;ta.rows=5;$(k+'Text').append(l,ta)
  }
  const home=btn('',()=>{$('dest').value=state.defaultDest;refresh()},'plain')
@@ -159,40 +145,21 @@ function goPage(page,loadSelected=true){
  if(view==='analysis'&&loadSelected&&!inspector&&read().source)guard(()=>analyzeFile(read().source))()
  drawProgress(last);window.scrollTo(0,0)
 }
-let approvedInputs=''
 function refresh(){
  const c=read(),ticket=++sequence
- const inputKey=JSON.stringify([c.source,c.include_ctq,c.baseline,c.action,c.dest,c.name,c.modes,c.reuse])
- if(inputKey!==approvedInputs){
-  c.allow_unverified=false;$('allowUnverified').checked=false
-  approvedInputs=inputKey
- }
  availability()
- $('repeatHint').hidden=c.repeats===1
- $('detHint').hidden=!c.deterministic
- $('unverifiedRow').hidden=$('unverifiedNote').hidden=true
  plans=null;$('go').disabled=true;$('notice').hidden=true;$('warning').hidden=true
- const comparing=action!=='save',only=action==='compare',using=only&&c.reuse
- for(const b of all('[data-action]'))b.setAttribute('aria-pressed',String(b.dataset.action===action))
  for(const b of $('catalog').children)b.setAttribute('aria-pressed',String(b.title===c.source))
  for(const k in fields)$(k).title=$(k).value
  put('sourceName',base(c.source)||tr('モデルをドロップ|Drop a model here'))
  if(!c.source)put('facts',tr('BF16 の safetensors をドロップできます|Drop a BF16 safetensors file'))
  put('toggleSource',$('sourceField').hidden?tr('ファイルの場所を表示|Show file path'):tr('場所を隠す|Hide file path'))
- put('destLabel',only?(using?tr('変換済みモデルの場所|Existing models'):tr('一時モデルの作業場所|Temporary folder')):tr('保存先|Destination'))
- $('reuseRow').hidden=!only;$('prefix').hidden=only&&!using;$('comparison').hidden=!comparing
- $('baselineRow').hidden=!c.include_ctq
- $('ctqOptions').hidden=!c.include_ctq||!!c.baseline
- $('ctqDifference').hidden=c.ctq_device!=='cuda'
- $('calOptions').hidden=!comparing&&!c.modes.some(k=>!['fp8','int8'].includes(k))
- const needsCal=!using&&c.modes.some(k=>!['fp8','int8'].includes(k))
- for(const k of ['cfg','seed']){
-  const grid=$(comparing?'testGrid':'calGrid'),label=$(k).parentElement
-  if(label.parentElement!==grid)grid.append(label)
- }
- $('calText').hidden=$('calGrid').hidden=!needsCal
- $('sensitivity').hidden=using||!c.modes.includes('balanced')
- put('destNote',only?(using?tr('元のファイルはそのまま使用します。|Existing files will stay intact.'):tr('比較用に作成したモデルは、終了・中止・エラー時に自動削除します。|Temporary models are removed after completion, cancellation or errors.')):tr('形式名を末尾に追加します。既存ファイルは上書きしません。|The format suffix is added automatically. No overwriting.'))
+ put('destLabel',tr('保存先|Destination'))
+ const needsCal=c.modes.some(k=>!['fp8','int8'].includes(k))
+ $('calOptions').hidden=!needsCal
+ $('calHint').hidden=!c.modes.length
+ put('calHint',tr(needsCal?'キャリブレーションあり · ComfyUI と Qwen3.5-9B を使用します。画像や VAE は不要です。|Calibration uses ComfyUI and Qwen3.5-9B. No images or VAE needed.':'キャリブレーションなし · ComfyUI やテキストエンコーダーは不要です。|No calibration, ComfyUI or text encoder needed.'))
+ $('sensitivity').hidden=!c.modes.includes('balanced')
  $('estimate').classList.add('checking')
  goLabel()
  clearTimeout(progressTimer)
@@ -206,20 +173,15 @@ function refresh(){
    const d=await api('inspect',c)
    if(ticket!==sequence)return
    $('name').placeholder=d.stem
-   const files=d.unverified||[]
-   $('unverifiedRow').hidden=$('unverifiedNote').hidden=!files.length
-   if(files.length)put('unverifiedNote',tr('元ファイルの SHA-256 がありません。マージ元の一致は確認できません。|Source SHA-256 is missing. The original merge cannot be verified. ')+files.join(', '))
    put('facts','MOSS-Image · BF16 · 42 '+tr('ブロック|blocks')+' · '+fmt(d.size/1e9)+' GB · '+tr('ドロップで変更|Drop to replace'))
-   put('controlInfo',!c.include_ctq?tr('元の BF16 と選択した形式を比較します。ctq は不要です。|Compare the selected formats against BF16. No ctq installation required.'):d.control?tr('指定した INT8  |Selected INT8  ')+d.control:tr('ctq 版を一時作成し、比較後に自動削除します。|A temporary ctq reference is automatically removed after comparison.'))
    summary(c,d)
    if(d.problem){
     if(d.problem.includes('Qwen3.5'))$('calOptions').open=true
-    if(d.problem.includes('VAE')||d.problem.includes('INT8 reference'))$('comparison').querySelector('details').open=true
     throw Error(d.problem)
    }
    plans=d;$('go').disabled=pending
   }catch(e){if(ticket===sequence){
-   if($('estimate').classList.contains('checking')){$('estimate').hidden=true;put('facts','');put('controlInfo','')}
+   if($('estimate').classList.contains('checking')){$('estimate').hidden=true;put('facts','')}
    put('warning',msg(e));$('warning').hidden=false
   }}
  },100)
@@ -227,28 +189,26 @@ function refresh(){
 function summary(c,d){
  $('estimate').classList.remove('checking')
  $('estimate').hidden=!c.modes.length
- const only=action==='compare',size=d.size/1e9
- put('estimateLabel',tr(only?'一時モデルの容量|Temporary models':'保存するモデルの容量|Models to save'))
- put('amount',(only?d.temporary:d.keep).toFixed(2)+' GB')
+ const size=d.size/1e9
+ put('estimateLabel',tr('保存するモデルの容量|Models to save'))
+ put('amount',d.keep.toFixed(2)+' GB')
  const reduction=100*(1-d.keep/size)
- put('saving',!only&&reduction>0?reduction.toFixed(1)+tr('% 削減|% smaller'):only?tr('保存 0 GB|0 GB retained'):'')
+ put('saving',reduction>0?reduction.toFixed(1)+tr('% 削減|% smaller'):'')
  const cap=document.querySelector('.capacity')
- cap.hidden=only||reduction<=0;cap.firstElementChild.style.width=Math.min(100,100*d.keep/size)+'%'
+ cap.hidden=reduction<=0;cap.firstElementChild.style.width=Math.min(100,100*d.keep/size)+'%'
  $('files').replaceChildren()
  for(const [k,f] of Object.entries(d.files)){
   const item=el('div','','file'),r=el('div','','row')
   r.append(el('b',names(k)),el('span',f.size.toFixed(2)+' GB'))
-  item.append(r,el('small',d.transient?tr('比較後に自動削除|Auto-delete after comparison'):f.name+(f.exists?tr('（既存）| (existing)'):'')))
+  item.append(r,el('small',f.name+(f.exists?tr('（既存）| (existing)'):'')))
   $('files').append(item)
  }
- if(c.compare&&c.include_ctq)$('files').append(metric((d.control?'INT8':'ctq INT8')+(d.control?'':' · '+c.ctq_device.toUpperCase()),d.control?tr('既存ファイル|Existing file'):tr('一時 5.41 GB|5.41 GB temporary')))
- $('disk').replaceChildren(metric(tr('必要な空き容量|Space required'),fmt(d.keep+d.temporary)+' GB'),metric(tr('ドライブの空き|Available'),fmt(d.free/1e9)+' GB'))
+ $('disk').replaceChildren(metric(tr('必要な空き容量|Space required'),fmt(d.keep)+' GB'),metric(tr('ドライブの空き|Available'),fmt(d.free/1e9)+' GB'))
  if(d.memory)$('disk').append(metric(tr('必要な空き VRAM（目安）|Est. free VRAM needed'),fmt(d.memory/1024)+' GiB'))
  if(d.device==='cpu')$('disk').append(metric(tr('処理デバイス|Device'),'CPU'))
- if(c.compare)$('disk').append(el('p',c.size+'² · '+c.steps+tr(' ステップ| steps')+' · '+c.tests.length+tr(' 件| prompts')+' × '+c.repeats+' · '+tr(c.images?'画像あり|With images':'数値のみ|Metrics only')))
 }
 function goLabel(){
- const label=last.active||last.paused?'キューに追加|Add to queue':({save:'変換開始|Convert',both:'変換して比較|Convert and compare',compare:'比較開始|Start comparison'})[action]
+ const label=last.active||last.paused?'キューに追加|Add to queue':'変換開始|Convert'
  document.querySelector('#go span').textContent=tr(label)
 }
 
@@ -293,34 +253,30 @@ function drawProgress(s){
  put('cancel',s.cancelling?tr('中止処理中|Cancelling'):tr('中止|Cancel'))
  $('hideJob').hidden=s.active
  $('openSaved').hidden=s.active||stage!=='done'||detail===s.folder
- $('reportLink').hidden=!s.report;$('reportLink').href=reportURL(s.id)
  $('outcome').hidden=s.active
  if(!s.active){
   $('outcome').classList.toggle('error',stage==='error')
   put('outcome',stage==='done'?timeText(s.elapsed)+' · '+detail:msg(detail))
-  const note=qualityNote(s.quality);if(note)$('outcome').append(note)
-  if(s.cleanup)$('outcome').append(el('p',tr('一時モデルを削除済み  |Temporary models removed  ')+fmt(s.cleanup/1e9)+' GB'))
   return
  }
  put('pct',s.percent+'%');$('overall').value=s.percent
- const generating=['sample','cal'].includes(stage),unknown=!i||stage==='wait'
- const current=generating?s.step:i,limit=generating?s.steps:n
+ const calibrating=stage==='cal',unknown=!i||stage==='wait'
+ const current=calibrating?s.step:i,limit=calibrating?s.steps:n
  $('step').max=limit
  if(unknown)$('step').removeAttribute('value')
  else $('step').value=current
- put('phase',caption);put('units',unknown?'':current+' / '+limit+(generating?tr(' ステップ| steps'):stage==='quant'?tr(' 層| layers'):''))
- const captionFor=m=>s.external&&m==='ctq'?tr('外部 INT8|External INT8'):names(m)
+ put('phase',caption);put('units',unknown?'':current+' / '+limit+(calibrating?tr(' ステップ| steps'):stage==='quant'?tr(' 層| layers'):''))
+ const captionFor=names
  let sub=detail
- if(generating){
-  sub=(s.model?captionFor(detail)+' ('+s.model+'/'+s.models+') · ':'')+tr('プロンプト |Prompt ')+s.scene+' / '+s.scenes
+ if(calibrating){
+  sub=tr('プロンプト |Prompt ')+s.scene+' / '+s.scenes
  }else if(stage==='wait')sub=tr('空き VRAM |Waiting for ')+fmt(detail/1024)+tr(' GiB 以上を確認中| GiB of free VRAM')
  else if(stage==='cleanup'||stage==='done')sub=''
  else sub=captionFor(detail)
- if(s.repeats>1)sub=tr('繰り返し |Repeat ')+s.repeat+' / '+s.repeats+' · '+sub
  put('detail',sub)
  const stats=$('liveStats')
  stats.replaceChildren(metric(tr('経過時間|Elapsed'),timeText(s.elapsed)),metric(tr('全体の残り時間（目安）|Est. time left'),timeText(s.remaining)))
- if(s.rate&&generating)stats.append(metric(tr('生成速度|Sampling speed'),s.rate>=1?s.rate.toFixed(2)+' it/s':(1/s.rate).toFixed(2)+' s/it'),metric(tr('この画像の残り時間|Current image ETA'),timeText(Math.round((s.steps-s.step)/s.rate))))
+ if(s.rate&&calibrating)stats.append(metric(tr('校正速度|Calibration speed'),s.rate>=1?s.rate.toFixed(2)+' it/s':(1/s.rate).toFixed(2)+' s/it'),metric(tr('このプロンプトの残り時間|Current prompt ETA'),timeText(Math.round((s.steps-s.step)/s.rate))))
  $('log').replaceChildren(...s.log.map(([t,k,m])=>el('div',timeText(t)+'   '+tr(phases[k]||k)+' '+captionFor(m))))
  if(s.cancelling)put('detail',tr('現在の処理の区切りで中止します。|Stopping at the next safe point.'))
 }
@@ -348,8 +304,8 @@ async function start(){
  pending=true;$('go').disabled=true
  try{
   const id=await api('start',c)
-  $('allowUnverified').checked=false
-  hiddenJob=''
+
+ hiddenJob=''
   const current=await api('init')
   state.recent=current.recent;state.destinations=current.destinations;recent()
   await poll()
@@ -495,10 +451,8 @@ async function setup(){
  })
  $('lang').onchange=guard(async()=>{localize();await savePrefs({lang:$('lang').value})})
  for(const b of all('[data-page]'))b.onclick=()=>goPage(b.dataset.page)
- for(const b of all('[data-action]'))b.onclick=()=>{action=b.dataset.action;$('allowUnverified').checked=false;refresh()}
  document.querySelector('.inputs').oninput=e=>{
-  if(['source','dest','name','baseline','reuse',...Object.keys(kinds)].includes(e.target.id))$('allowUnverified').checked=false
-  if(e.target.id==='source'){$('baseline').value='';$('name').value=''}
+  if(e.target.id==='source'){$('name').value=''}
   refresh()
  }
  $('pickSource').onclick=guard(()=>pick('source'))

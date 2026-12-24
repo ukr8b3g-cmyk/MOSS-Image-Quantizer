@@ -9,7 +9,6 @@ function configurePaths(){
  for(const [key,holder,name] of [
   ['comfy','envComfy','ComfyUI フォルダー|ComfyUI folder'],
   ['python','envPython','処理用 Python|Worker Python'],
-  ['ctq','envCtq','ctq'],
   ['model_root','envModels','モデルフォルダー|Models folder']]){
   const label=el('label'),input=el('input'),row=el('div','','path')
   input.id=key;label.htmlFor=key;label.dataset.t=name
@@ -29,6 +28,13 @@ function configurePaths(){
  }
  $('gpuChoice').onchange=dirtyEnvironment
  $('installations').onchange=()=>{
+  if($('installations').value==='none'){
+   $('comfy').value=''
+   if(!$('python').value)$('python').value=state.launchPython||''
+   dirtyEnvironment()
+   $('python').focus()
+   return
+  }
   const item=envChoices.find(x=>x.comfy===$('installations').value)
   $('comfy').value=item?.comfy||'';$('python').value=item?.python||''
   if(!item)$('comfy').focus()
@@ -50,7 +56,6 @@ function configurePaths(){
  $('copyDiag').onclick=async()=>{
   if(!envReport)return
   const info={versions:envReport.versions,features:envReport.features,formats:envReport.formats,
-   compare:envReport.compare,counters:envReport.counters,ctq_cpu:envReport.ctq_cpu,ctq_cuda:envReport.ctq_cuda,
    devices:envReport.devices.map(({name,total,driver})=>({name,total,driver}))}
   try{await navigator.clipboard.writeText(JSON.stringify(info,null,2));put('envStatus',tr('パスを除いてコピーしました。|Copied without file paths.'))}
   catch{put('envStatus',tr('コピーできません。詳細を選択してください。|Select the details to copy them manually.'))}
@@ -72,10 +77,9 @@ function dirtyEnvironment(){
 function envOptions(gpu){
  const sel=$('installations')
  const selected=envChoices.find(x=>x.comfy.toLowerCase()===$('comfy').value.toLowerCase())
- sel.replaceChildren(...envChoices.map(x=>new Option(base(x.comfy)+'  ·  '+(x.moss?x.mixed?'MOSS / W6 / W4':'MOSS':tr('MOSS 非対応|No MOSS support'))+'  ·  '+x.comfy,x.comfy)),new Option(tr('手動で指定|Choose manually'),''))
- sel.value=selected?.comfy||''
+ sel.replaceChildren(...envChoices.map(x=>new Option(base(x.comfy)+'  ·  '+(x.moss?x.mixed?'MOSS / W6 / W4':'MOSS':tr('MOSS 非対応|No MOSS support'))+'  ·  '+x.comfy,x.comfy)),new Option(tr('ComfyUI なし（FP8・INT8）|No ComfyUI (FP8 and INT8)'),'none'),new Option(tr('手動で指定|Choose manually'),''))
+ sel.value=selected?.comfy||($('comfy').value?'':'none')
  $('python').placeholder=tr('空欄なら ComfyUI から検出|Leave blank to detect from ComfyUI')
- $('ctq').placeholder=tr('比較用モデルを自動作成する場合に指定|Required to build a reference')
  const list=$('gpuChoice')
  list.replaceChildren(new Option(tr('自動（VRAM 容量を優先）|Auto (prefer more VRAM)'),'auto'),
   ...envCards.map(g=>new Option('GPU '+g.index+'  ·  '+g.name+'  ·  '+(g.total/1024).toFixed(1)+' GiB',g.uuid)),
@@ -87,7 +91,7 @@ function envOptions(gpu){
  list.value=chosen
 }
 function fillEnvironment(cfg,root){
- for(const k of ['python','comfy','ctq'])$(k).value=cfg[k]||''
+ for(const k of ['python','comfy'])$(k).value=cfg[k]||''
  $('model_root').value=root||''
  $('envLang').value=$('lang').value
  envOptions(cfg.gpu)
@@ -119,16 +123,14 @@ function showDiagnosis(){
   row.classList.add(ok?'ok':'missing');rows.append(row)
  }
  item('Python / PyTorch',d.python,d.python?d.versions.python+' / '+d.versions.torch:null)
- item('ComfyUI · MOSS-Image',d.features.moss,d.features.moss?d.versions.comfy:null)
- item('ctq',d.ctq_cpu||d.ctq_cuda,[d.ctq_cpu?'CPU':'',d.ctq_cuda?'CUDA':''].filter(Boolean).join(' / '))
- item(tr('画像比較|Image comparison'),d.compare,!d.counters&&d.devices.length?tr('GPU 負荷カウンターなし|GPU counters unavailable'):null)
+ item('ComfyUI · MOSS-Image',d.features.moss,d.features.moss?d.versions.comfy:!d.config.comfy?tr('未使用|Not used'):null)
  item(tr('変換形式|Formats'),Object.values(d.formats).some(Boolean),Object.keys(d.formats).filter(k=>d.formats[k]).map(k=>k.toUpperCase()).join(' · '))
  put('diagLog',[...Object.entries(d.versions).map(([k,v])=>k+'   '+(v||'—')),...d.errors].join('\n'))
  if(!d.python)put('envStatus',tr('Python 3.10 以上、PyTorch、safetensors が必要です。|Select Python 3.10+ with PyTorch and safetensors.'))
- else if(d.low_memory)put('envStatus',tr('比較に必要な空き VRAM は最低 '+d.minimum+' MiB です。FP8・INT8 の変換保存を選んでください。|Comparison needs at least '+d.minimum+' MiB free VRAM. Choose FP8 or INT8 export.'))
- else if(!d.features.moss)put('envStatus',tr('設定を保存しました。比較には MOSS 対応の ComfyUI が必要です。|Saved. Comparison needs ComfyUI with MOSS support.'))
- else if(!d.cuda)put('envStatus',tr('設定を保存しました。比較には CUDA と NVIDIA GPU が必要です。|Saved. Comparisons require CUDA and an NVIDIA GPU.'))
- else if(!d.ctq_cpu&&!d.ctq_cuda)put('envStatus',tr('設定を保存しました。ctq なしで元の BF16 と比較できます。|Saved. You can compare against BF16 without ctq.'))
+ else if(d.low_memory)put('envStatus',tr('校正に必要な空き VRAM は最低 '+d.minimum+' MiB です。FP8・INT8 の変換保存を選んでください。|Calibration needs at least '+d.minimum+' MiB free VRAM. Choose FP8 or INT8 export.'))
+ else if(!d.config.comfy)put('envStatus',tr('ComfyUI なしで使える形式を表示しています。|Showing formats available without ComfyUI.'))
+ else if(!d.features.moss)put('envStatus',tr('設定を保存しました。校正には MOSS 対応の ComfyUI が必要です。|Saved. Calibration needs ComfyUI with MOSS support.'))
+ else if(!d.cuda)put('envStatus',tr('設定を保存しました。校正には CUDA と NVIDIA GPU が必要です。|Saved. Calibration requires CUDA and an NVIDIA GPU.'))
  else put('envStatus',tr('診断が完了し、設定を保存しました。|Settings checked and saved.'))
 }
 
@@ -141,7 +143,7 @@ function updateSources(){
   const b=btn(type==='base'?tr('Base 候補|Base file'):tr('SFT 候補|SFT file'),()=>chooseSource(path))
   b.title=path;list.append(b)
  }
- for(const k of ['te','vae']){
+ for(const k of ['te']){
   const id=k+'Catalog'
   if(!$(id)){
    const select=el('select','', 'mini')
@@ -178,7 +180,7 @@ async function checkEnvironment(saved){
  probing=true
  const before=state.suggestions,first=state.firstSetup
  const args={saved,gpu:$('gpuChoice').value}
- for(const k of ['comfy','python','ctq','model_root'])args[k]=$(k).value
+ for(const k of ['comfy','python','model_root'])args[k]=$(k).value
  const disabled=all('#environment input,#environment select,#environment button').filter(x=>!['closeEnv','envLater','envLang'].includes(x.id))
  disabled.forEach(x=>x.disabled=true)
  $('environment').setAttribute('aria-busy','true')
@@ -190,18 +192,17 @@ async function checkEnvironment(saved){
   for(const k of ['environment','model_root','firstSetup','choices','models','suggestions','diagnosis','available'])state[k]=result[k]
   envReport=result.diagnosis;envCards=envReport.devices
   if(envReport.python){
-   for(const key of ['source','te','vae']){
+   for(const key of ['source','te']){
     const current=$(key).value
     if((!current||(!saved&&current===before[key][0]&&!result.suggestions[key].includes(current)))&&result.suggestions[key].length){
      if(key==='source')chooseSource(result.suggestions[key][0])
      else $(key).value=result.suggestions[key][0]
     }
    }
-   if(first&&!envReport.formats.hq&&selected().join()==='hq'&&action==='save'){
+   if((first||!saved)&&!envReport.formats.hq&&selected().join()==='hq'){
     const fallback=['int8','fp8'].find(k=>envReport.formats[k])
     if(fallback){$('hq').checked=false;$(fallback).checked=true}
    }
-   if(!saved&&envReport.ctq_cuda&&!envReport.ctq_cpu)$('ctqDevice').value='cuda'
   }
   fillEnvironment(result.environment,args.model_root||result.model_root)
   updateSources();showDiagnosis()

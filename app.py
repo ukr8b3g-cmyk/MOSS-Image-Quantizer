@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from settings import ROOT, MODELS, FORMATS, defaults, normalize, paths
+from settings import ROOT, MODELS, FORMATS, defaults, normalize, paths, conversion, export_options
 import environment,devices
 from analysis import analyze
 from report import document
@@ -21,7 +21,7 @@ gpu=Gpu()
 try:
     prefs={} if TEST or not DATA.is_file() else read_json(DATA)
     if not isinstance(prefs,dict):prefs={}
-    config=normalize(prefs.get('config',prefs))
+    config=conversion(prefs.get('config',prefs),history=True)
 except (OSError,ValueError,TypeError,AttributeError):
     prefs={}
     config=defaults()
@@ -34,13 +34,14 @@ first_setup=not saved or saved!=envcfg
 diagnosis=None
 model_root=str(prefs.get('model_root',''))
 models=environment.model_candidates(envcfg['comfy'],model_root)
-for k,items in models.items():
+for k in ('source','te'):
+    items=models[k]
     if not Path(config[k]).is_file() and (not prefs.get('config',{}).get(k) or config[k]==defaults()[k]):
         config[k]=items[0] if items else ''
 if '--file' in sys.argv and sys.argv.index('--file')+1<len(sys.argv):
     path=sys.argv[sys.argv.index('--file')+1]
-    if path:config.update(source=path,name='',baseline='')
-prefs=dict(config=config,recent=prefs.get('recent',[]),destinations=prefs.get('destinations',[]),
+    if path:config.update(source=path,name='')
+prefs=dict(config=export_options(config),recent=prefs.get('recent',[]),destinations=prefs.get('destinations',[]),
            presets=prefs.get('presets',{}),notify=prefs.get('notify',False),environment=saved,model_root=model_root)
 PROBE_LOCK=threading.Lock()
 current=None
@@ -58,7 +59,7 @@ def remember(key,v):
 def init():
     with LOCK:
         result=dict(**prefs,models=models['source'],suggestions=models,sizes=FORMATS,root=str(ROOT),
-                    available=bool(diagnosis and diagnosis['python']),defaultDest=defaults()['dest'],
+                    available=bool(diagnosis and diagnosis['python']),launchPython=sys.executable,defaultDest=defaults()['dest'],
                     choices=choices,diagnosis=diagnosis,firstSetup=first_setup)
         result['environment']=envcfg
         return result
@@ -103,8 +104,8 @@ def preferences(data):
             if not name or name in ('__proto__','constructor','prototype'):raise ValueError('Invalid name / 設定名を確認してください')
             if data.get('remove'):prefs['presets'].pop(name,None)
             else:
-                c=normalize(data['config'])
-                prefs['presets'][name]={k:c[k] for k in ('modes','auto','cal','calsteps','calsize','rows','steps','cfg','size','tests','seed','images','include_ctq','ctq_device','ctq_seed','repeats','deterministic')}
+                c=conversion(data['config'])
+                prefs['presets'][name]={k:c[k] for k in ('modes','auto','cal','calsteps','calsize','rows','cfg','seed')}
         persist()
         return prefs['presets']
 
@@ -230,8 +231,7 @@ def snapshot():
             gpu=gpu.get(busy,(current['runtime']['gpu'] or 'cpu') if busy else envcfg['gpu']))
         if current:
             data.update(id=current['id'],folder=str(current['folder']),name=Path(current['c']['source']).name,
-                        cancelling=current.get('cancelling',False),cleanup=current.get('cleanup',0),
-                        report=current.get('report',False),quality=current.get('quality',''),**current['progress'].snapshot())
+                        cancelling=current.get('cancelling',False),**current['progress'].snapshot())
         return data
 
 def launch_next():
@@ -247,7 +247,7 @@ def execute(job):
     try:
         run.mkdir(parents=True,exist_ok=True)
         rt=job['runtime']
-        write_json(run/'config.json',{**job['c'],'runtime':rt})
+        write_json(run/'config.json',{**export_options(job['c']),'runtime':rt})
         env={**os.environ,'PYTHONUTF8':'1','PYTHONUNBUFFERED':'1','MOSS_COMFY':rt['comfy'],
              'MOSS_PYTHON':rt['python'],'MOSS_GPU_UUID':rt['gpu'],'CUDA_VISIBLE_DEVICES':rt['gpu']}
         write_json(run/'state.json',dict(state='running'))
@@ -264,12 +264,8 @@ def execute(job):
                         except (TypeError,ValueError):pass
                 if proc.wait() and prog.event[0] not in ('error','cancelled'):
                     prog.update(['error',0,1,str(run/'job.log')])
-        job['report']=(run/'results.json').is_file()
-        if job['report']:job['quality']=read_json(run/'results.json').get('assessment',{}).get('status','')
-        if (run/'cleanup.json').exists():
-            job['cleanup']=sum(r['bytes'] for r in read_json(run/'cleanup.json'))
         if prog.event[0] not in ('done','error','cancelled'):prog.update(['error',0,1,str(run/'job.log')])
-        write_json(run/'state.json',dict(state=prog.event[0],elapsed=prog.snapshot()['elapsed'],quality=job.get('quality','')))
+        write_json(run/'state.json',dict(state=prog.event[0],elapsed=prog.snapshot()['elapsed']))
     except Exception as e:
         prog.update(['error',0,1,str(e)])
         if run.is_dir():
@@ -282,16 +278,16 @@ def execute(job):
 
 def start(values):
     if TEST:raise ValueError('Test session')
-    c=normalize(values)
+    c=conversion(values)
     details=plan(c)
     runtime=environment.require(c,details,diagnosis,devices.discover())
     RUNS.mkdir(parents=True,exist_ok=True)
     with LOCK:
-        outputs={p.resolve() for p in paths(c).values()} if c['action']!='compare' else set()
+        outputs={p.resolve() for p in paths(c).values()}
         for other in pending+([current] if active() else []):
             if other['outputs'] & outputs:raise ValueError('Already queued / 同じ保存先がすでに予約されています')
         uid=datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
-        prefs['config']=dict(c,allow_unverified=False)
+        prefs['config']=export_options(c)
         remember('recent',c['source'])
         remember('destinations',c['dest'])
         persist()
@@ -357,7 +353,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path=='/models':v=environment.model_candidates(args.get('comfy',''),args.get('model_root',''))
             elif self.path=='/status':v=snapshot()
             elif self.path=='/prefs':v=preferences(args)
-            elif self.path=='/inspect':v=check(normalize(args))
+            elif self.path=='/inspect':v=check(conversion(args))
             elif self.path=='/pick':v=choose(args['key'],args['path'],args.get('name',''))
             elif self.path=='/locate':v=locate(args)
             elif self.path=='/identify':
@@ -372,9 +368,7 @@ class Handler(BaseHTTPRequestHandler):
                     v=saved_layers(args['id'],args['mode'])
                 else:v=analyze(args['path'])
             elif self.path=='/config':
-                v=normalize(read_json(folder_of(args['id'])/'config.json'))
-                v['allow_unverified']=False
-                if v['baseline'] and not Path(v['baseline']).is_file():v['baseline']=''
+                v=export_options(conversion(read_json(folder_of(args['id'])/'config.json'),history=True))
             elif self.path=='/start':v=start(args)
             elif self.path=='/control':v=control(args)
             elif self.path=='/open':
