@@ -42,11 +42,15 @@ def run_job(config,run):
         cancelled()
         notify(stage,i,total,detail)
     progress('check')
-    details=plan(c)
     rt=config.get('runtime')
-    if not rt:
+    if rt:
+        cfg=rt
+    else:
         from environment import initial,diagnose,require
-        rt=require(c,details,diagnose(initial()[0]))
+        cfg=initial()[0]
+    native=not cfg['comfy']
+    details=plan(c,native=native)
+    if not rt:rt=require(c,details,diagnose(cfg))
     if rt['device']=='cuda':
         rt['memory']=required(c)
         os.environ['MOSS_GPU_UUID']=rt['gpu']
@@ -79,12 +83,17 @@ def run_job(config,run):
             rows,scores={},[]
             strategy=None
             if needs:
-                encoder=stamp(c['te'])
                 t.manual_seed(c['seed'])
-                import engine
+                if native:
+                    import native_engine as engine
+                    from settings import EMBEDDINGS_HASH
+                    c['embeddings_hash']=EMBEDDINGS_HASH
+                else:
+                    encoder=stamp(c['te'])
+                    import engine
                 proof['software'].update(engine.execution_info())
                 cond=engine.encode_text(c,list(dict.fromkeys(['']+c['cal'])),progress)
-                unchanged(c['te'],encoder)
+                if not native:unchanged(c['te'],encoder)
                 if 'balanced' in c['modes']:
                     profile=c['balanced_profile']
                     strategy=balanced_strategy(profile,source_id() if profile=='auto' else '')

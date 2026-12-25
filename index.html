@@ -56,7 +56,8 @@
 </fieldset>
 <p id="calHint"></p>
 <details id="calOptions"><summary data-t="キャリブレーションと詳細設定|Calibration and advanced settings"></summary>
-<div class="grid" id="calGrid"></div><div id="calText"></div><div id="teRow"></div>
+<div class="grid" id="calGrid"></div><div id="calText"></div>
+<button type="button" id="resetCal" class="plain" hidden data-t="標準の4件に戻す|Restore four built-in prompts"></button><div id="teRow"></div>
 </details>
 </section>
 <section>
@@ -105,8 +106,8 @@
 
 <dialog id="environment" aria-labelledby="envTitle">
 <div class="row"><h2 id="envTitle" data-t="実行環境|Environment"></h2><div class="flow"><select id="envLang" aria-label="言語 / Language"><option value="ja">日本語</option><option value="en">English</option></select><button class="icon" id="closeEnv" data-label="閉じる|Close">✕</button></div></div>
-<p id="intro" data-t="FP8・通常の INT8 には Python だけを指定できます。キャリブレーションが必要な形式には ComfyUI と対応する Python を選びます。|For FP8 and standard INT8, select a Python environment with the required packages. For calibration, also select ComfyUI and its Python."></p>
-<div class="row envHeading"><label for="installations" data-t="ComfyUI の候補|Detected installations"></label><button id="findEnv" class="plain" data-t="再検出|Scan again"></button></div>
+<p id="intro" data-t="標準プロンプトで変換する場合は「ComfyUI なし」と処理用 Python を選びます。独自プロンプトには ComfyUI と Qwen3.5-9B が必要です。|For built-in prompts, choose No ComfyUI and a worker Python. Custom prompts require ComfyUI and Qwen3.5-9B."></p>
+<div class="row envHeading"><label for="installations" data-t="実行方式|Runtime"></label><button id="findEnv" class="plain" data-t="再検出|Scan again"></button></div>
 <select id="installations"></select>
 <div id="envComfy"></div><p data-t="Portable 版は展開先の親フォルダーも指定できます。モデルのコピーは不要です。|You can also select the extracted Portable folder. Models can stay where they are."></p>
 <div id="envPython"></div>

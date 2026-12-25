@@ -20,16 +20,20 @@ def probe(mode,directory):
     except Exception as exc:
         r['error']=str(exc)
         return r
-    if mode=='worker':
+    if mode in ('worker','native'):
         errors=[]
         try:
             import numpy
-            from PIL import Image
-            r['images']=True
+            r['numpy']=True
+            if mode=='worker':
+                from PIL import Image
+                r['images']=True
         except Exception as e:errors.append(str(e))
         try:
             from comfy_kitchen.backends.eager.quantization import rotate_int8_convrot_weight,quantize_int8_rowwise
             r['int8']=True
+            import comfy_kitchen as ck
+            r['native']=bool(r.get('numpy')) and all(hasattr(ck,k) for k in ('rms_adaln','rms_rope_split_half','registry')) and hasattr(torch.nn,'RMSNorm')
             r['versions']['comfy_kitchen']=metadata.version('comfy-kitchen')
             from comfy_kitchen.backends.eager.w4a8_int8 import quantize_w4a8_int8_weight
             import inspect

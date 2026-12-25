@@ -59,7 +59,7 @@ def init():
     with LOCK:
         result=dict(**prefs,models=models['source'],suggestions=models,sizes=FORMATS,root=str(ROOT),
                     available=bool(diagnosis and diagnosis['python']),launchPython=sys.executable,defaultDest=defaults()['dest'],
-                    choices=choices,diagnosis=diagnosis,firstSetup=first_setup)
+                    choices=choices,diagnosis=diagnosis,firstSetup=first_setup,standardPrompts=defaults()['cal'])
         result['environment']=envcfg
         return result
 
@@ -210,8 +210,9 @@ def locate(data):
 
 def check(c):
     try:
-        info=plan(c)
-        runtime=environment.require(c,info,diagnosis)
+        selected=diagnosis
+        info=plan(c,native=bool(selected and not selected['config']['comfy']))
+        runtime=environment.require(c,info,selected)
         info.update(memory=runtime['memory'],device=runtime['device'],card=runtime['card'])
         return info
     except (ValueError,KeyError,TypeError,OSError) as e:
@@ -278,8 +279,9 @@ def execute(job):
 def start(values):
     if TEST:raise ValueError('Test session')
     c=conversion(values)
-    details=plan(c)
-    runtime=environment.require(c,details,diagnosis,devices.discover())
+    selected=diagnosis
+    details=plan(c,native=bool(selected and not selected['config']['comfy']))
+    runtime=environment.require(c,details,selected,devices.discover())
     RUNS.mkdir(parents=True,exist_ok=True)
     with LOCK:
         outputs={p.resolve() for p in paths(c).values()}

@@ -44,7 +44,7 @@ def verify_auxiliary(c):
 def _inspect_source(file,stat_key):
     return inspect(file)
 
-def plan(c,check=True):
+def plan(c,check=True,*,native=False):
     """A missing control is always temporary. Never infer an ownership right from a file name."""
     src=Path(c['source'])
     if not c['source'] or src.suffix.lower()!='.safetensors' or not src.is_file():
@@ -61,8 +61,13 @@ def plan(c,check=True):
     control=Path(c['baseline']) if compare and c['include_ctq'] and c['baseline'] else None
     unverified=[]
     if check:
-        validate(c,existing=reuse)
-        verify_auxiliary(c)
+        validate(c,existing=reuse,native=native)
+        if native and not compare:
+            from devices import needs_cal
+            from settings import check_embeddings
+            if needs_cal(c):check_embeddings(c['cal'])
+        else:
+            verify_auxiliary(c)
         known=[src]
         if control:
             if src.samefile(control):raise ValueError('Reference equals source / 入力と比較用に同じモデルは使えません')

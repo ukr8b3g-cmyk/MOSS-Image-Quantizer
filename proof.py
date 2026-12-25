@@ -67,6 +67,8 @@ def recipe(c,mode,protect):
     if mode not in ('fp8','int8'):
         fields.update({k:c[k] for k in ('seed','calsize','calsteps','rows','cfg')})
         fields['cal_sha256']=fingerprint(c['cal'])
+        if c.get('embeddings_hash'):
+            fields.update(backend='native-v1',embeddings_sha256=c['embeddings_hash'])
         fields['deterministic']=c.get('deterministic',False)
         if mode=='balanced':fields['protected']=list(protect)
     return fields

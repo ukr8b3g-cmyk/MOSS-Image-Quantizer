@@ -77,7 +77,7 @@ function dirtyEnvironment(){
 function envOptions(gpu){
  const sel=$('installations')
  const selected=envChoices.find(x=>x.comfy.toLowerCase()===$('comfy').value.toLowerCase())
- sel.replaceChildren(...envChoices.map(x=>new Option(base(x.comfy)+'  ·  '+(x.moss?x.mixed?'MOSS / W6 / W4':'MOSS':tr('MOSS 非対応|No MOSS support'))+'  ·  '+x.comfy,x.comfy)),new Option(tr('ComfyUI なし（FP8・INT8）|No ComfyUI (FP8 and INT8)'),'none'),new Option(tr('手動で指定|Choose manually'),''))
+ sel.replaceChildren(...envChoices.map(x=>new Option(base(x.comfy)+'  ·  '+(x.moss?x.mixed?'MOSS / W6 / W4':'MOSS':tr('MOSS 非対応|No MOSS support'))+'  ·  '+x.comfy,x.comfy)),new Option(tr('ComfyUI なし（標準プロンプト）|No ComfyUI (built-in prompts)'),'none'),new Option(tr('手動で指定|Choose manually'),''))
  sel.value=selected?.comfy||($('comfy').value?'':'none')
  $('python').placeholder=tr('空欄なら ComfyUI から検出|Leave blank to detect from ComfyUI')
  const list=$('gpuChoice')
@@ -123,12 +123,13 @@ function showDiagnosis(){
   row.classList.add(ok?'ok':'missing');rows.append(row)
  }
  item('Python / PyTorch',d.python,d.python?d.versions.python+' / '+d.versions.torch:null)
- item('ComfyUI · MOSS-Image',d.features.moss,d.features.moss?d.versions.comfy:!d.config.comfy?tr('未使用|Not used'):null)
+ if(!d.config.comfy)item(tr('内蔵エンジン|Built-in engine'),d.native,d.native?tr('ComfyUI 未使用|No ComfyUI'):null)
+ else item('ComfyUI · MOSS-Image',d.features.moss,d.versions.comfy)
  item(tr('変換形式|Formats'),Object.values(d.formats).some(Boolean),Object.keys(d.formats).filter(k=>d.formats[k]).map(k=>k.toUpperCase()).join(' · '))
  put('diagLog',[...Object.entries(d.versions).map(([k,v])=>k+'   '+(v||'—')),...d.errors].join('\n'))
  if(!d.python)put('envStatus',tr('Python 3.10 以上、PyTorch、safetensors が必要です。|Select Python 3.10+ with PyTorch and safetensors.'))
  else if(d.low_memory)put('envStatus',tr('校正に必要な空き VRAM は最低 '+d.minimum+' MiB です。FP8・INT8 の変換保存を選んでください。|Calibration needs at least '+d.minimum+' MiB free VRAM. Choose FP8 or INT8 export.'))
- else if(!d.config.comfy)put('envStatus',tr('ComfyUI なしで使える形式を表示しています。|Showing formats available without ComfyUI.'))
+ else if(!d.config.comfy)put('envStatus',tr(d.formats.hq?'内蔵エンジンで標準プロンプトを使えます。Qwen の指定は不要です。|Built-in prompts are ready. No Qwen file required.':'利用可能な形式を表示しています。HQ 系には CUDA、対応 GPU と comfy-kitchen が必要です。|Available formats shown. HQ modes need CUDA, a compatible GPU and comfy-kitchen.'))
  else if(!d.features.moss)put('envStatus',tr('設定を保存しました。校正には MOSS 対応の ComfyUI が必要です。|Saved. Calibration needs ComfyUI with MOSS support.'))
  else if(!d.cuda)put('envStatus',tr('設定を保存しました。校正には CUDA と NVIDIA GPU が必要です。|Saved. Calibration requires CUDA and an NVIDIA GPU.'))
  else put('envStatus',tr('診断が完了し、設定を保存しました。|Settings checked and saved.'))
@@ -160,10 +161,11 @@ function availability(){
   const desc=label.querySelector('small')
   const reason=k==='fp8'?'PyTorch を確認してください|Check PyTorch':
    k==='int8'?'comfy-kitchen を確認してください|Check comfy-kitchen':
-   !d?.features.moss?'MOSS 対応の ComfyUI が必要です|Requires MOSS support':
+   !d?.config.comfy&&!d?.native?'同梱データと comfy-kitchen を確認|Check bundled data and comfy-kitchen':
+   d?.config.comfy&&!d.features.moss?'MOSS 対応の ComfyUI が必要です|Requires MOSS support':
    !d?.cuda?'CUDA が必要です|Requires CUDA':
    d?.low_memory?'VRAM 容量が不足しています|Insufficient VRAM':
-   'ComfyUI と comfy-kitchen を確認|Check ComfyUI and comfy-kitchen'
+   d?.native?'comfy-kitchen を確認|Check comfy-kitchen':'ComfyUI と comfy-kitchen を確認|Check ComfyUI and comfy-kitchen'
   desc.textContent=tr(limited?reason:kinds[k][1])
  }
 }

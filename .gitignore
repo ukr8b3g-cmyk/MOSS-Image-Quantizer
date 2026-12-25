@@ -5,6 +5,7 @@ preferences.json
 __pycache__/
 *.pyc
 *.safetensors
+!assets/calibration.safetensors
 *.ckpt
 *.pt
 *.pth

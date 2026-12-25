@@ -119,10 +119,12 @@ def initial(saved=None):
     specified=clean(os.environ.get('MOSS_COMFY') or prev.get('comfy'))
     path=normalize_comfy(local_path(specified)) if specified else None
     choices=candidates([path] if path else [])
-    if not path and choices and 'comfy' not in prev:path=Path(choices[0]['comfy'])
+    local_python=ROOT/'.venv'/'Scripts'/'python.exe'
+    if not path and choices and 'comfy' not in prev and not local_python.is_file():
+        path=Path(choices[0]['comfy'])
     py=clean(os.environ.get('MOSS_PYTHON') or (prev.get('python') if not os.environ.get('MOSS_COMFY') else ''))
     if not py and path:py=next((str(p) for p in python_options(path) if p.is_file()),'')
-    if not py and not path and 'python' not in prev:py=sys.executable
+    if not py and not path and 'python' not in prev:py=str(local_python) if local_python.is_file() else sys.executable
     cfg=dict(comfy=str(path or ''),python=py,ctq='',
              gpu=clean(os.environ.get('MOSS_GPU') or prev.get('gpu')) or 'auto')
     return cfg,choices
@@ -225,7 +227,7 @@ def diagnose(values):
     flags=comfy_features(root) if cfg['comfy'] else dict.fromkeys(('moss','int8','w6','w4','fp8'),False)
     ct=package_for_ctq(cfg['ctq'],cfg['python'])
     with ThreadPoolExecutor(max_workers=2) as pool:
-        worker=pool.submit(probe,cfg['python'],'worker',ct.get('ctq_package','')) if cfg['python'] and Path(cfg['python']).is_file() else None
+        worker=pool.submit(probe,cfg['python'],'worker' if cfg['comfy'] else 'native',ct.get('ctq_package','')) if cfg['python'] and Path(cfg['python']).is_file() else None
         secondary=None
         if ct and Path(ct['ctq_python']).is_file():
             if Path(ct['ctq_python'])==Path(cfg['python']):secondary=worker
@@ -255,12 +257,21 @@ def diagnose(values):
     cuda=bool(basic and runtime.get('cuda') and selected)
     low_memory=bool(cuda and selected['total']<MIN_ADVANCED_MIB)
     common=bool(basic and runtime.get('int8') and flags['moss'] and flags['int8'] and runtime.get('images'))
+    native=False
+    if not cfg['comfy'] and runtime.get('native'):
+        from settings import check_embeddings
+        try:
+            check_embeddings([])
+            native=True
+            common=bool(basic and runtime.get('int8'))
+        except (ValueError,OSError) as exc:
+            runtime['error']=str(exc)
     formats=dict(fp8=bool(basic and runtime.get('fp8')),int8=bool(basic and runtime.get('int8')))
     formats['hq']=formats['quality']=common and cuda and not low_memory
-    formats['balanced']=bool(formats['hq'] and runtime.get('low') and flags['w6'])
-    formats['compact']=bool(formats['balanced'] and flags['w4'])
+    formats['balanced']=bool(formats['hq'] and runtime.get('low') and (native or flags['w6']))
+    formats['compact']=bool(formats['balanced'] and (native or flags['w4']))
     return dict(config=cfg,features=flags,versions=versions,python=basic,cuda=cuda,low_memory=low_memory,
-                compare=bool(formats['hq'] and pdh),minimum=MIN_ADVANCED_MIB,
+                native=native,compare=bool(not native and formats['hq'] and pdh),minimum=MIN_ADVANCED_MIB,
                 formats=formats,ctq_cpu=bool(ct and cpu.get('ctq')),ctq_cuda=bool(ct and runtime.get('ctq') and cuda),
                 ctq=ct,devices=cards,counters=pdh,errors=[x for x in
                 [runtime.get('error'),runtime.get('ctq_error'),cpu.get('error'),cpu.get('ctq_error')] if x])
@@ -271,7 +282,10 @@ def require(c,details,diagnosis,cards=None):
     cfg=diagnosis['config']
     if not Path(cfg['python']).is_file():raise ValueError('Python not found / 環境設定で Python を選び直してください')
     advanced=needs_cal(c) or c['compare']
-    if advanced and not diagnosis['features']['moss']:
+    if advanced and not cfg['comfy'] and not c['compare']:
+        if not diagnosis.get('native'):
+            raise ValueError('Check PyTorch, comfy-kitchen and calibration data / PyTorch、comfy-kitchen と同梱データを確認してください')
+    elif advanced and not diagnosis['features']['moss']:
         raise ValueError('ComfyUI with MOSS-Image support required / MOSS-Image 対応の ComfyUI を選んでください')
     if cfg['gpu'] not in ('auto','cpu') and not diagnosis['cuda']:
         raise ValueError('Selected GPU unavailable / 選択した GPU を利用できません。実行環境を確認してください')
@@ -280,7 +294,7 @@ def require(c,details,diagnosis,cards=None):
     device=execution(c,diagnosis['devices'] if cards is None else cards,cfg['gpu'] if diagnosis['cuda'] else 'cpu')
     for mode in c['modes']:
         if not diagnosis['formats'].get(mode) or (c['compare'] and not diagnosis['features']['fp8'] and mode=='fp8'):
-            raise ValueError(f'{mode.upper()} unavailable / この形式に必要な ComfyUI・comfy-kitchen の機能を環境設定で確認してください')
+            raise ValueError(f'{mode.upper()} unavailable / 実行環境でこの形式の依存関係を確認してください')
     if c['compare']:
         if not diagnosis['counters']:raise ValueError('Windows GPU counters unavailable / GPU 負荷カウンターを利用できません')
         if not diagnosis['compare']:raise ValueError('Missing MOSS components / MOSS の比較に必要な機能がありません')

@@ -9,6 +9,16 @@ CAL=[
  'A red train passes a lakeside village at dusk, poster with the words "NIGHT TRAIN" in cream letters.',
  'An elegant book cover with large Japanese title "青い海", a white sailboat, indigo screen print.',
 ]
+EMBEDDINGS=ROOT/'assets'/'calibration.safetensors'
+EMBEDDINGS_HASH='c1a91485b660a0777e891f825b10d1fe0cadf420083f491c70729bdf2c49d52e'
+
+def check_embeddings(texts):
+    from proof import sha256
+    if any(p and p not in CAL for p in texts):
+        raise ValueError('Choose built-in prompts or use ComfyUI / 標準プロンプトに戻すか ComfyUI を選択してください')
+    if not EMBEDDINGS.is_file() or sha256(EMBEDDINGS)!=EMBEDDINGS_HASH:
+        raise ValueError('Restore assets/calibration.safetensors / 同梱のキャリブレーションデータを復元してください')
+
 TEST=[
  'A detailed anime illustration of a young adult violinist in a navy coat playing under orange maple trees, expressive face, afternoon light.',
  'Editorial photograph of a ceramic teapot beside a glass of water and three ripe pears, side light on a wooden table, shallow depth of field.',
@@ -62,13 +72,13 @@ def conversion(values,*,history=False):
         raise ValueError('Only conversion is supported. Reload the page / 変換専用です。画面を再読み込みしてください')
     return normalize(export_options(values))
 
-def validate(c,existing=False):
+def validate(c,existing=False,*,native=False):
     if not c['modes'] or len(set(c['modes']))!=len(c['modes']) or not set(c['modes'])<=FORMATS.keys(): raise ValueError('Select output / 形式を選択してください')
     if not Path(c['dest']).is_absolute(): raise ValueError('Absolute path required / 保存先は絶対パスで指定してください')
     for field in ('source', 'te','vae','baseline'):
         if field=='baseline' and (not c['compare'] or not c[field]):continue
         if field=='vae' and not c['compare']:continue
-        if field=='te' and not c['compare'] and not set(c['modes'])-{'fp8','int8'}:continue
+        if field=='te' and not c['compare'] and (native or not set(c['modes'])-{'fp8','int8'}):continue
         p=Path(c[field])
         if not p.is_absolute() or not p.is_file() or p.suffix.lower()!='.safetensors':
             name,ja={'te':('Qwen3.5-9B text encoder','Qwen3.5-9B テキストエンコーダー'),

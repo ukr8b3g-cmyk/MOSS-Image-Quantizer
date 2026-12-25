@@ -140,6 +140,7 @@ function setupFields(){
  for(const k of ['cal']){
   const l=el('label'),ta=el('textarea');l.htmlFor=k;l.dataset.t='プロンプト（1行に1件）|Prompts (one per line)';ta.id=k;ta.rows=5;$(k+'Text').append(l,ta)
  }
+ $('resetCal').onclick=()=>{$('cal').value=state.standardPrompts.join('\n');refresh()}
  const home=btn('',()=>{$('dest').value=state.defaultDest;refresh()},'plain')
  home.dataset.t='既定の保存先|Default folder'
  const same=btn('',()=>{$('dest').value=read().source.split('\\').slice(0,-1).join('\\');refresh()},'plain')
@@ -187,7 +188,11 @@ function refresh(){
  const needsCal=c.modes.some(k=>!['fp8','int8'].includes(k))
  $('calOptions').hidden=!needsCal
  $('calHint').hidden=!c.modes.length
- put('calHint',tr(needsCal?'キャリブレーションあり · ComfyUI と Qwen3.5-9B を使用します。画像や VAE は不要です。|Calibration uses ComfyUI and Qwen3.5-9B. No images or VAE needed.':'キャリブレーションなし · ComfyUI やテキストエンコーダーは不要です。|No calibration, ComfyUI or text encoder needed.'))
+ const native=state.environment.comfy==='' && !!state.standardPrompts
+ $('teRow').hidden=native
+ $('cal').readOnly=native
+ $('resetCal').hidden=!native||JSON.stringify(c.cal)===JSON.stringify(state.standardPrompts)
+ put('calHint',tr(needsCal&&native?'キャリブレーションあり · 内蔵の標準プロンプトを使用します。独自の文章を使う場合は実行環境で ComfyUI を選択してください。|Calibration uses built-in prompts. Select ComfyUI in Environment to use custom prompts.':needsCal?'キャリブレーションあり · ComfyUI と Qwen3.5-9B を使用します。画像や VAE は不要です。|Calibration uses ComfyUI and Qwen3.5-9B. No images or VAE needed.':'キャリブレーションなし · ComfyUI やテキストエンコーダーは不要です。|No calibration, ComfyUI or text encoder needed.'))
  $('balancedProfile').hidden=!c.modes.includes('balanced')
  const profile=c.balanced_profile
  put('profileHint',profile==='auto'

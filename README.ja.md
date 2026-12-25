@@ -6,10 +6,12 @@ Windows で MOSS-Image の BF16 モデルを量子化するローカルツール
 
 ## 最初の起動
 
+専用環境を新しく作る場合は、先に[ComfyUI なしで全形式を使う](#comfyui-なしで全形式を使う)をご覧ください。
+
 1. 書き込み可能なフォルダーに展開し、`Launch.cmd` をダブルクリックします。既存の Python 3.10 以降を使用します。Portable 版では同梱の `python_embeded\python.exe` も使用できます。モデルファイルを起動アイコンにドロップすることもできます。
-2. **実行環境** で、通常の FP8・INT8 だけなら **ComfyUI なし（FP8・INT8）** を選び、処理に使う Python を指定します。HQ、Quality、Balanced、Compact を使う場合は MOSS 対応の ComfyUI とその Python を選びます。
+2. **実行環境** で **ComfyUI なし（標準プロンプト）** と処理用 Python を選びます。独自のプロンプトを使う場合は MOSS 対応の ComfyUI とその Python を選びます。
 3. **診断して保存** で使える形式を確認し、**完了** を押します。右上の歯車から再設定できます。パッケージは自動で追加・更新しません。信頼できる環境を選んでください。
-4. **入力モデル** で BF16 を選び、形式と保存先を指定します。HQ などでは Qwen3.5-9B も確認します。モデルのコピーやシンボリックリンクの作成は不要です。
+4. **入力モデル** で BF16 を選び、形式と保存先を指定します。ComfyUI 経由でキャリブレーションする場合は Qwen3.5-9B も指定します。モデルのコピーやシンボリックリンクの作成は不要です。
 
 `launcher\CreateShortcut.cmd` を実行するとフォルダー内に青い起動アイコンを作成します。移動後は作り直してください。終了は右上の電源ボタンから行えます。処理中の ComfyUI や Forge サーバーに接続する必要はありません。
 
@@ -19,13 +21,21 @@ Windows で MOSS-Image の BF16 モデルを量子化するローカルツール
 
 アプリ本体が終了していたら `Launch.cmd` を起動し、新しく開いたタブで入力モデルと保存先を確認してください。変換中に接続が切れた場合は、同じ処理を開始する前に **実行履歴** と保存先を確認します。
 
+### ComfyUI なしで全形式を使う
+
+すでに下表の条件を満たす Python があれば、そのまま指定できます。新規環境では、Windows の Python ランチャー（`py`）と CUDA 13.0 に対応する NVIDIA ドライバーを用意します。起動前に `Setup-Standalone.cmd` を開き、ダウンロード内容を確認して Y を押すと、プロジェクト内に専用の `.venv` を作成します。数 GB の通信が発生します。既存の `.venv` は変更しません。処理用 Python は `.venv\Scripts\python.exe` です。
+
+`assets/calibration.safetensors`（約2.34 MB）は、標準の4文と空の文を Qwen3.5-9B INT8 ConvRot で処理した結果です。モデルの重みは含みません。各モデルの層入力は変換時に測定します。独自の文章が残っていたら、詳細設定の **標準の4件に戻す** で切り替えられます。
+
+**解像度** はキャリブレーション時の正方形の一辺です。既定は512で、正の16の倍数を指定します。量子化後の生成サイズは固定されません。1024 × 1024 は画質比較に使ったサイズです。生成時の推奨値は[公式ガイド](https://github.com/OpenMOSS/MOSS-Image/blob/main/USERGUIDE.md)を参照してください。
+
 ### ComfyUI が候補にないとき
 
 アプリの周辺、ユーザーフォルダーとその直下のデスクトップ・ドキュメント・ダウンロード、固定ドライブ直下と `AI`、`StableDiffusion`、Stability Matrix の登録ライブラリなど、代表的な場所を調べます。ディスク全体は検索しません。複数あるときはパスと MOSS 対応表示を確認してください。
 
 **手動で指定** から `comfy`、`execution.py`、`folder_paths.py` がある本体を選びます。Portable 版では `ComfyUI` と `python_embeded` が並ぶ親フォルダーも選べます。処理用 Python は Portable 版なら `python_embeded\python.exe`、仮想環境なら `venv\Scripts\python.exe` などです。別の Python が表示された場合は指定し直してください。
 
-ComfyUI がない PC で HQ などを使うには、[Windows 用 Portable 版](https://docs.comfy.org/installation/comfyui_portable_windows) など、MOSS 対応の環境を用意します。キャリブレーションではプロンプトから各層への入力を収集します。ComfyUI サーバーの起動、画像データセット、VAE、画像の生成は不要です。
+独自のプロンプトを使う場合は [Windows 用 Portable 版](https://docs.comfy.org/installation/comfyui_portable_windows) も利用できます。サーバーの起動、画像データセット、VAE、画像生成は不要です。
 
 ### ComfyUI なしで CPU 変換する場合
 
@@ -38,8 +48,9 @@ ComfyUI がない PC で HQ などを使うには、[Windows 用 Portable 版](h
 | 起動・履歴・モデル分析 | Windows、Python 3.10 以降、ブラウザー |
 | FP8 保存 | E4M3FN 対応 PyTorch、safetensors。CPU 対応 |
 | 通常の INT8 保存 | PyTorch、safetensors、行単位 INT8 と ConvRot に対応した comfy-kitchen。CPU 対応 |
-| INT8 HQ・Quality | MOSS 対応 ComfyUI、NVIDIA GPU、CUDA 版 PyTorch、safetensors、comfy-kitchen、NumPy、Pillow、[Qwen3.5-9B](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders) |
-| Balanced・Compact | HQ の環境に加え、ComfyUI と comfy-kitchen の W6A8 対応。Compact では W4A8 対応も必要 |
+| INT8 HQ・Quality | NVIDIA GPU、BF16 と RMSNorm 対応の CUDA 版 PyTorch、safetensors、NumPy、ConvRot・RMS AdaLN・split-half RoPE 対応の comfy-kitchen |
+| Balanced・Compact | HQ の環境に加え、comfy-kitchen の W6A8 対応。Compact では W4A8 対応も必要 |
+| 独自プロンプト | さらに MOSS と選択した形式に対応する ComfyUI、Pillow、[Qwen3.5-9B](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders) |
 
 ## 使い方
 
