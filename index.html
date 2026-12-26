@@ -54,11 +54,15 @@
 </div>
 <p id="profileHint" aria-live="polite"></p>
 </fieldset>
-<p id="calHint"></p>
-<details id="calOptions"><summary data-t="キャリブレーションと詳細設定|Calibration and advanced settings"></summary>
+<div class="calBar"><p id="calHint"></p>
+<button type="button" id="calOptions" aria-haspopup="dialog" aria-controls="calDialog"><svg><use href="#sliders"/></svg><span data-t="詳細設定|Advanced"></span></button></div>
+<dialog id="calDialog" aria-labelledby="calTitle">
+<div class="row"><h2 id="calTitle" data-t="キャリブレーションの設定|Calibration settings"></h2>
+<button type="button" id="closeCal" data-t="閉じる|Close" autofocus></button></div>
+<p id="calInfo"></p>
 <div class="grid" id="calGrid"></div><div id="calText"></div>
 <button type="button" id="resetCal" class="plain" hidden data-t="標準の4件に戻す|Restore four built-in prompts"></button><div id="teRow"></div>
-</details>
+</dialog>
 </section>
 <section>
 <div class="row"><h2><em>3</em><span id="destLabel"></span></h2><button class="plain" id="openDest"><svg><use href="#folder"/></svg><span data-t="開く|Open"></span></button></div>
@@ -75,7 +79,7 @@
 <div id="detail"></div><div id="liveStats"></div>
 <details><summary data-t="進行ログ|Activity log"></summary><div id="log"></div></details></div>
 <div id="outcome" role="status"></div>
-<div class="flow"><button id="openSaved" hidden><svg><use href="#folder"/></svg><span data-t="保存先を開く|Open output folder"></span></button><button id="cancel" data-t="中止|Cancel"></button><button id="hideJob" data-t="閉じる|Dismiss"></button></div>
+<div class="flow"><button id="openSaved" hidden><svg><use href="#folder"/></svg><span data-t="保存先を開く|Open output folder"></span></button><button id="cancel" data-t="中止|Cancel"></button><button id="forceStop" hidden data-t="強制停止|Force stop"></button><button id="hideJob" data-t="閉じる|Dismiss"></button></div>
 </section>
 <section id="queuePanel" hidden><div class="row"><h2 data-t="実行待ち|Queue"></h2><button id="hold"></button></div><div id="queue"></div></section>
 <section id="summary">

@@ -37,8 +37,9 @@ def run_job(config,run):
     c=conversion(config)
     def notify(stage,i=0,total=1,detail=''):
         print('@'+json.dumps([stage,i,total,detail],ensure_ascii=True),flush=True)
+    cancel_file=Path(os.environ.get('MOSS_CANCEL_FILE',run/'cancel'))
     def cancelled():
-        if (run/'cancel').exists():raise InterruptedError('Cancelled / 中止しました')
+        if cancel_file.exists():raise InterruptedError('Cancelled / 中止しました')
     def progress(stage,i=0,total=1,detail=''):
         cancelled()
         notify(stage,i,total,detail)
@@ -106,7 +107,7 @@ def run_job(config,run):
                 engine.release()
                 write_json(run/'sensitivity.json',scores)
             protect=protected_layers(strategy,scores) if strategy else []
-            counts=export(c,outputs,rows,protect,progress,device=rt['device'],source_hash=source_id)
+            counts=export(c,outputs,rows,protect,progress,device=rt['device'],source_hash=source_id,cancel=cancelled)
             write_json(run/'conversion.json',dict(counts=counts,protected=protect))
             proof['origins']={k:'created' for k in outputs}
             del rows

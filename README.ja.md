@@ -1,6 +1,6 @@
 # MOSS Image Quantizer
 
-[概要とベンチマーク](README.md#日本語) · [English guide](README.en.md)
+[概要と変換時間](README.md#日本語) · [English guide](README.en.md)
 
 Windows で MOSS-Image の BF16 モデルを小さなファイルに変換します。公式の Base と SFT のほか、互換性のあるマージモデルにも対応します。標準設定なら全6形式で ComfyUI、ctq、Qwen の追加ダウンロードは不要です。
 
@@ -8,31 +8,33 @@ Windows で MOSS-Image の BF16 モデルを小さなファイルに変換しま
 
 ## MOSS Image Quantizer Portable の使い方
 
-**[Windows x64 統合版 v1.1.0 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.1.0)
+**[Windows x64 ポータブル版 v1.2.0 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.0)
 
-CPU でも NVIDIA GPU でも同じ ZIP を使います。展開後は約 3.33 GB で、Python と PyTorch を同梱しています。[ポータブル版の作成方法](portable/BUILD.md) · [ソース版 ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip)
+CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロンプトの処理済みデータを同梱しています。別途用意するのは [MOSS-Image の BF16 モデル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) です。標準設定なら全6形式で ComfyUI、ctq、Qwen の追加インストールは不要です。
 
-初期設定の **自動** では、起動時に使えるデバイスを調べます。対応 NVIDIA GPU があれば全6形式が使え、初回は **INT8 HQ** が選ばれます。CUDA が使えない場合は CPU に切り替わり、初回は **通常の INT8** が選ばれます。**FP8** も使えます。GPU があっても、VRAM 容量や BF16 対応状況によってはこの2形式に限られます。CPU での変換に NVIDIA ドライバーは不要です。歯車の「実行環境」から CPU に固定することもできます。別の PC で前回指定した GPU が見つからない場合は、その起動中だけ自動に戻ります。
+![入力モデル、量子化形式、保存先、変換開始を一画面で確認できます](docs/ui/portable-ja.png)
 
-**旧 CPU 版・NVIDIA 版からの更新**　アプリを終了し、新しいフォルダーに展開し、以前の `data`、`models`、`output` だけを引き継いでください。`runtime` は新しいものをそのまま使います。
+### 初めて使うとき
 
-アプリ本体の `app` フォルダーは、標準プロンプトのデータ約 2.34 MB を含めて約 2.63 MB です。パッケージの大部分は同梱の Python や PyTorch などが占めています。モデルは別途ご用意ください。容量は十進表記です。
+1. 書き込みできるフォルダーに **ZIP 全体を展開**し、**`MOSS Image Quantizer.exe`** を開きます。専用画面には Microsoft Edge WebView2 Runtime を使います。利用できない場合は `Launch.cmd` でブラウザー版を起動できます。
+2. エクスプローラーから **入力モデル** に BF16 ファイルをドロップするか、**参照** で選びます。モデルは普段のフォルダーに置いたままで使えます。
+3. **量子化形式** を選びます。初めてなら対応 GPU では **INT8 HQ**、CPU では **INT8** がおすすめです。キャリブレーションの条件は **詳細設定** で別画面に開きます。
+4. **保存先** を選び、右側の **出力の確認** でファイル名を確認します。**変換開始** を押し、**完了** が表示されるまで待ちます。既存ファイルは上書きしません。
 
-1. 書き込み可能なフォルダーに ZIP 全体を展開し、**`MOSS Image Quantizer.exe`** を開きます。ブラウザーに量子化画面が開き、環境診断が始まります。画面が開かない場合は `Launch.cmd` を実行し、表示された URL を開いてください。
-2. **入力モデル → 参照** で [MOSS-Image の Base・SFT の BF16 ファイル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) または互換マージモデルを選びます。ファイルは今の場所に置いたままで構いません。`models` に置くと選択候補にも表示されます。
-3. **量子化形式** を選び、**保存先** を確認します。初期設定は起動ファイルの隣の `output` です。別のフォルダーを選ぶか、既存のフォルダーのパスを入力して確定すると、その場で記憶します。次回起動時に見つからなければ `output` に戻ります。
-4. 右側の **出力の確認** でファイル名と空き容量を確かめて、**変換開始** を押します。元のモデルは残り、同名ファイルも上書きしません。
+既定の保存先は EXE と同じ場所にある `output` です。変更したフォルダーを記憶し、次回見つからなければ `output` に戻ります。保存先は SSD または HDD を推奨します。USB メモリでは時間がかかることがあります。
 
-![NVIDIA GPU を使用して Base を選び、INT8 HQ の出力容量と保存先を確認する画面](docs/ui/portable-ja.png)
+### CPU と GPU の切り替え
 
-<details>
-<summary>CPU で起動した画面を見る（通常の INT8 と FP8）</summary>
+起動時に **自動** で選択します。対応 NVIDIA GPU では全6形式、CPU では通常の INT8 と FP8 を使えます。歯車の **実行環境** で CPU や特定の GPU を指定できます。完了画面と実行履歴の [変換時間](README.md#ベンチマーク) は保存時間を除きます。
 
-![CPU で起動した画面を見る（通常の INT8 と FP8）](docs/ui/cpu-ja.png)
+![CPU で起動した例](docs/ui/cpu-ja.png)
 
-</details>
+### 中止と終了
 
-*画面のパス、空き容量、GPU の数値は説明用の例です。実測値は[ベンチマーク](README.md#ベンチマーク)に掲載しています。*
+- **現在の変換だけを止める**　進行状況の **中止** を押します。保存中は直ちに変換プロセスを停止します。それ以外は処理の区切りで停止し、約2秒応答がなければ強制停止します。待っている間に **強制停止** も選べます。次の変換を始めたくないときは先に **次から保留** を押してください。
+- **アプリごと終了する**　専用画面の **×** または右上の電源ボタンを押します。処理中や待機中は確認が出ます。承認すると実行中の変換を停止し、待機ジョブをすべて取り消して終了します。ブラウザー版はタブを閉じる前に電源ボタンを押してください。
+- 画面が応答しない場合に限り、Ctrl + Shift + Esc でタスク マネージャーを開きます。「詳細」の列見出しを右クリックし、「列の選択」で「コマンド ライン」を表示します。使用中のフォルダーの app\worker.py と対象の実行履歴フォルダーが両方一致する行だけを選び、「タスクの終了」を押します。Python を一括終了しないでください。アプリ本体や待機中の処理は残り、次の変換が始まる場合があります。
+- **中止後のファイル**　書きかけのモデルと処理専用の一時ファイルを削除します。元モデル、すでに保存が完了したファイル、設定、実行履歴は残ります。USB を取り外す前に、後処理とアプリの終了を確認してください。
 
 **USB で持ち運ぶとき**　右上の電源ボタンで終了してから、フォルダーごと移動します。ドライブ文字が変わっても、アプリ内や同じ USB 内のパスは移動先に合わせて復元します。外部の入力ファイルが見つからない場合は、改めて選んでください。大きなモデルを保存する USB には NTFS または exFAT を使います。
 
@@ -60,7 +62,7 @@ ZIP を書き込み可能なフォルダーに展開します。起動には Win
 4. **診断して保存** で目的の形式が表示されたら **完了** を押します。右上の歯車から再設定できます。診断ではパッケージを追加・更新しません。
 5. [Base・SFT の BF16](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) または互換性のあるマージモデルを選び、[形式と保存先を指定します](#使い方)。ファイルのコピーやシンボリックリンクの作成は不要です。
 
-独自のプロンプトを使うときは、実行方式で [MOSS 対応の ComfyUI](#comfyui-が候補にないとき) を選び、その Python と Qwen3.5-9B を指定します。起動用には Portable 版の `python_embeded\python.exe` も使えます。
+独自のプロンプトを使うときは、実行方式で [MOSS 対応の ComfyUI](#comfyui-が候補にないとき) を選び、その Python と Qwen3.5-9B を指定します。起動用には ComfyUI Portable 版の `python_embeded\python.exe` も使えます。
 
 `launcher\CreateShortcut.cmd` を実行するとフォルダー内に青い起動アイコンを作成します。移動後は作り直してください。終了は右上の電源ボタンから行えます。処理中の ComfyUI や Forge サーバーに接続する必要はありません。
 
@@ -85,7 +87,7 @@ Set-Location MOSS-Image-Quantizer
 
 すでに下表の条件を満たす Python があれば、そのまま指定できます。新規環境では、Windows の Python ランチャー（`py`）と CUDA 13.0 に対応する NVIDIA ドライバーを用意します。起動前に `Setup-Standalone.cmd` を開き、ダウンロード内容を確認して Y を押すと、プロジェクト内に専用の `.venv` を作成し、CUDA 13.0 版 PyTorch、comfy-kitchen 0.2.40 以降、safetensors 0.8.0 以降、NumPy、packaging とその依存パッケージをインストールします。数 GB の通信が発生します。既存の `.venv` は変更しません。処理用 Python は `.venv\Scripts\python.exe` です。
 
-`assets/calibration.safetensors`（約2.34 MB）は、標準の4文と空の文を Qwen3.5-9B INT8 ConvRot で処理した結果です。モデルの重みは含みません。各モデルの層入力は変換時に測定します。以前のプリセットに独自の文章が残っていたら、**キャリブレーションと詳細設定 → 標準の4件に戻す** を押します。
+`assets/calibration.safetensors`（約2.34 MB）は、標準の4文と空の文を Qwen3.5-9B INT8 ConvRot で処理した結果です。モデルの重みは含みません。各モデルの層入力は変換時に測定します。以前のプリセットに独自の文章が残っていたら、**量子化形式 → 詳細設定 → 標準の4件に戻す** を押します。
 
 **解像度** はキャリブレーション時の正方形の一辺です。初期値は 512 です。16 の正の倍数を指定してください。量子化後の生成サイズは固定されません。1024 × 1024 は画質比較に使ったサイズです。生成時の推奨値は[公式ガイド](https://github.com/OpenMOSS/MOSS-Image/blob/main/USERGUIDE.md)を参照してください。
 
@@ -114,14 +116,10 @@ Set-Location MOSS-Image-Quantizer
 
 ## 使い方
 
-1. **入力モデル** の **参照** または **履歴と検出モデル** から MOSS-Image の BF16 ファイルを選びます。環境を再診断しても入力は切り替わりません。フルパス入力と Launch.cmd へのドロップも使えます。画面にドロップした場合、ブラウザーがパスを隠すため、既知の場所でファイルを特定できなければ選択画面が開きます。モデル全体の転送やコピーは行いません。
+1. **入力モデル** の **参照** または **履歴と検出モデル** から MOSS-Image の BF16 ファイルを選びます。環境を再診断しても入力は切り替わりません。フルパス入力と Launch.cmd へのドロップも使えます。デスクトップ版ではドロップしたファイルのパスを Windows から直接受け取ります。ブラウザー版のドロップでは、登録済みのフォルダーや履歴を照合し、特定できない場合はエクスプローラーで選択中の同名ファイルを確認します。場所が分からないときは選択画面が開きます。よく使うフォルダーは歯車の「モデルフォルダー」に登録できます。モデル全体の転送やコピーは行いません。
 2. **量子化形式** を選びます。複数選択の場合はキャリブレーションと共通の変換を再利用します。**プリセット** には形式、Balanced の保護層設定、キャリブレーション条件を保存します。適用しても入力と保存先は変わりません。
 3. **保存先** を指定します。フォルダー選択、パス入力、履歴、既定の保存先、入力と同じ場所から選べます。保存名は自動で付きます。先頭部分を MyModel にした場合、INT8 HQ は MyModel-hq.safetensors になります。既存ファイルには上書きしません。
 4. **出力の確認** でファイル名と容量を確認し、**変換開始** を押します。複数の処理をキューに追加できます。進捗は全体と現在の工程に分けて表示します。
-
-**保存中の表示（Windows 版）**　下のバーは、いま保存しているファイルの進み具合です。**書き込み済み**の容量と**転送速度**を表示し、直近の速度からそのファイルの残り時間を見積もります。書き込みが進んでいない間は残り時間が「—」になります。保存の最終処理が終わり、**完了**と表示されるまでお待ちください。[USB での変換時間](README.md#usb-での変換テスト)もご覧ください。
-
-![保存中の表示例。下のバーは現在のファイルの進み具合です](docs/ui/save-ja.png)
 
 **実行履歴 → 設定を再利用** では現在の入力ファイルと保存名の先頭部分を維持します。保存先は履歴から復元されるため、開始前に確認してください。
 

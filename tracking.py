@@ -50,6 +50,7 @@ class Progress:
         self.tasks=list(phases(c,details))
         self.total=sum(task[2] for task in self.tasks)
         self.start=time.monotonic()
+        self.conversion_seconds=None
         self.last=self.start
         self.percent=0
         self.key=None
@@ -73,6 +74,9 @@ class Progress:
             self.total=sum(task[2] for task in self.tasks)
         now=time.monotonic()
         self.saving=None
+        # All formats are quantized together, before the first write.
+        if stage=='save' and i==0 and self.conversion_seconds is None:
+            self.conversion_seconds=round(now-self.start,3)
         if stage=='save' and isinstance(detail,dict):
             if detail['start'] is not None and detail['size']>0:
                 self.saving=(detail['start'],detail['size'],deque([(now,0)]))
@@ -111,7 +115,7 @@ class Progress:
     def snapshot(self):
         stage,i,n,detail=self.event
         now=self.end or time.monotonic()
-        data=dict(event=self.event,percent=self.percent,elapsed=int(now-self.start),rate=self.rate,external=self.external,
+        data=dict(conversion_seconds=self.conversion_seconds,event=self.event,percent=self.percent,elapsed=int(now-self.start),rate=self.rate,external=self.external,
                   log=list(self.log),phase=self.index+1,phases=len(self.tasks),eta=None,remaining=None)
         if self.rate and i<n and not self.end:
             data['eta']=round((n-i)/self.rate)

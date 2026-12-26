@@ -1,6 +1,6 @@
 # MOSS Image Quantizer
 
-[Overview and benchmarks](README.md) · [日本語ガイド](README.ja.md)
+[Overview and conversion times](README.md) · [日本語ガイド](README.ja.md)
 
 Convert MOSS-Image BF16 checkpoints on Windows, including compatible merges. With the built-in prompts, all six formats work without ComfyUI, ctq or a separate Qwen download.
 
@@ -8,31 +8,33 @@ Convert MOSS-Image BF16 checkpoints on Windows, including compatible merges. Wit
 
 ## MOSS Image Quantizer Portable
 
-**[Download Portable v1.1.0 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.1.0)
+**[Download Portable v1.2.0 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.0)
 
-One ZIP works on both CPU and NVIDIA PCs. Extract the entire archive (3.33 GB). Python and PyTorch are included. [Build from source](portable/BUILD.md) · [Source ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip)
+One ZIP for CPU and NVIDIA. Python, PyTorch and the standard calibration prompts are included. You supply the [MOSS-Image BF16 model](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models). With the standard prompts, all six formats work without a separate ComfyUI, ctq or Qwen installation.
 
-At startup, **Auto** checks the available hardware. A compatible NVIDIA GPU enables all six formats and selects **INT8 HQ** on first use. If CUDA is unavailable, Auto uses the CPU with **INT8** selected by default and **FP8** also available. A GPU with insufficient VRAM or no BF16 support may also be limited to these two formats. Both CPU formats work without an NVIDIA driver. You can explicitly choose CPU in **Environment**. If you move to another PC and your selected GPU is missing, the app uses Auto for that session.
+![Desktop interface with input, formats, destination and output summary](docs/ui/portable-en.png)
 
-**Upgrading from a separate CPU or NVIDIA build?** Close the app, extract to a new folder and bring over only `data`, `models` and `output`. Keep the new `runtime` folder intact.
+### Quick start
 
-The `app` folder is about 2.63 MB, including 2.34 MB of built-in prompt data. Most of the package is Python, PyTorch and supporting libraries. Model weights are separate. Sizes use decimal MB and GB.
+1. Extract the **entire ZIP** to a writable folder. Double-click **`MOSS Image Quantizer.exe`**. Choose English at the top right. The desktop window uses Microsoft Edge WebView2 Runtime. If it is unavailable, `Launch.cmd` opens the browser edition.
+2. Drag a BF16 file from Explorer onto **Input model**, or select **Browse**. You can leave the file in your existing model folder.
+3. Choose a format. Start with **INT8 HQ** on a compatible NVIDIA GPU or **INT8** on CPU. **Advanced** opens calibration settings in a separate dialog.
+4. Choose **Destination** and check the file name in **Output summary**. Select **Convert** and wait for **Complete**. Existing files are never overwritten.
 
-1. Extract the entire ZIP to a short, writable path. Open **`MOSS Image Quantizer.exe`**. Choose **English** in the top right. The app checks its environment in the background. If the browser stays closed, run `Launch.cmd` and open the local URL it prints.
-2. Under **Input model → Browse**, select a [MOSS-Image Base or SFT BF16 checkpoint](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) or a compatible merge. The file can stay where it is. Files in `models` also appear as suggestions.
-3. Select a format and check **Destination**. The default is `output` beside the launcher. The app remembers an existing folder as soon as you choose it or confirm its path. If it is missing next time, the app returns to `output`.
-4. Check the file name and free space under **Output summary**, then select **Convert**. The app keeps the original and refuses to overwrite an existing file.
+The default folder is `output` next to the EXE. The app remembers your last folder and returns to `output` if that folder is unavailable. An SSD or hard drive is recommended. USB flash drives can take longer.
 
-![Portable on an NVIDIA GPU with a Base model, INT8 HQ and the default output folder](docs/ui/portable-en.png)
+### CPU and GPU selection
 
-<details>
-<summary>See the CPU screen with standard INT8 and FP8</summary>
+**Auto** picks the device on startup. Compatible NVIDIA GPUs support all six formats. CPU supports standard INT8 and FP8. Use **Environment** to choose a specific GPU or CPU. [Conversion time](README.md#benchmarks) on completion and in History excludes save time.
 
-![See the CPU screen with standard INT8 and FP8](docs/ui/cpu-en.png)
+![CPU interface](docs/ui/cpu-en.png)
 
-</details>
+### Stop and exit
 
-*Example screen using sample paths, storage and GPU readings. See [benchmarks](README.md#benchmarks) for measured results.*
+- **Stop the current job.** Select **Cancel** under Progress. During saving, the worker stops immediately. Otherwise the app first requests a clean stop, then forces the worker to stop after about two seconds if needed. **Force stop** is available while waiting. Select **Hold next** first to keep the next queued job from starting.
+- **Exit the app.** Use **×** on the desktop window or the power button at the top right. With active or queued work, confirm to stop the current worker, remove all waiting jobs and exit. Closing the browser tab alone does not stop conversion.
+- Only if the UI freezes, press Ctrl + Shift + Esc. In Task Manager → Details, right-click a column header and enable Command line under Select columns. End task only on the row matching both your copy of app\worker.py and the current job folder. Never end all Python processes. The app stays open and queued jobs may start.
+- **After cancellation.** The app removes incomplete output and temporary files for that job. The input, completed files, settings and history remain. Wait for cleanup and exit before unplugging a USB drive.
 
 **Moving the app.** Quit with the power button and move the whole folder. Paths inside the package follow it. Other folders on the same USB volume also follow a drive-letter change. If an external input is missing, select it again. Use NTFS or exFAT for large checkpoints.
 
@@ -85,7 +87,7 @@ If the app has stopped, run `Launch.cmd` and use the newly opened tab. Confirm t
 
 Choose an existing Python that meets the requirements below or run `Setup-Standalone.cmd` before launching. The optional setup needs the Windows Python launcher (`py`) and an NVIDIA driver compatible with CUDA 13.0. Confirm with **Y** to download several GB into a new project-local `.venv`. Setup installs CUDA 13.0 PyTorch, comfy-kitchen 0.2.40 or later, safetensors 0.8.0 or later, NumPy, packaging and their dependencies. An existing folder is left untouched. Select `.venv\Scripts\python.exe` as the worker.
 
-`assets/calibration.safetensors` (2.34 MB) contains Qwen3.5-9B INT8 ConvRot embeddings of the four built-in prompts and an empty string. It contains no model weights. The worker measures activations on each input checkpoint. If a preset contains custom text, select **Calibration and advanced settings → Restore four built-in prompts**.
+`assets/calibration.safetensors` (2.34 MB) contains Qwen3.5-9B INT8 ConvRot embeddings of the four built-in prompts and an empty string. It contains no model weights. The worker measures activations on each input checkpoint. If a preset contains custom text, select **Formats → Advanced → Restore four built-in prompts**.
 
 **Resolution** controls the square calibration input. Use a positive multiple of 16, default 512. The exported checkpoint does not lock generation to this size. The benchmark used 1024 × 1024. See the [official guide](https://github.com/OpenMOSS/MOSS-Image/blob/main/USERGUIDE.md) for generation recommendations.
 
@@ -120,9 +122,7 @@ Source edition startup overrides are `MOSS_APP_PYTHON`, `MOSS_COMFY`, `MOSS_PYTH
 
 ## Formats and output
 
-**Save progress on Windows.** The lower bar tracks the current file. **Written**, **Write speed** and **File ETA** use the worker’s write counter and recent throughput. Estimates can change as the drive cache fills. Wait for **Complete** before closing the app. See the [USB conversion test](README.md#usb-conversion-test) for measured times.
-
-![Example save progress. The lower bar tracks this file](docs/ui/save-en.png)
+The desktop window reads the path of a dropped file directly from Windows. The browser edition checks known folders and recent locations. If needed, it checks same-name files selected in Windows Explorer. If it cannot identify the file, use the picker. You can register a frequently used folder in **Environment**.
 
 | Format | Projection allocation | Estimated size |
 |---|---|---:|

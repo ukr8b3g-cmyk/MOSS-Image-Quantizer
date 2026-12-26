@@ -17,6 +17,9 @@ probe_runtime.py proof.py report.py settings.py tracking.py worker.py index.html
 setup.js style.css ui.js assets/calibration.safetensors assets/moss.ico assets/moss.svg""".split()
 
 
+SDK_NOTICES = {'WebView2-LICENSE.txt':'LICENSE.txt','WebView2-NOTICE.txt':'NOTICE.txt'}
+
+
 def assemble():
     base = DIST / 'MOSS-Image-Quantizer-Portable'
     app = base / 'app'
@@ -29,6 +32,8 @@ def assemble():
     shutil.copyfile(HERE / 'Launch.cmd', base / 'Launch.cmd')
     shutil.copyfile(HERE / 'README.txt', base / 'README.txt')
     shutil.copyfile(HERE / 'THIRD-PARTY.txt', base / 'THIRD-PARTY.txt')
+    for target, source in SDK_NOTICES.items():
+        shutil.copyfile(DIST / 'sdk' / source, base / target)
     return base
 
 
@@ -53,6 +58,7 @@ def archive(base):
     target = DIST / (base.name + '-Windows-x64.zip')
     allowed = {base / 'app' / p for p in FILES + ['portable.txt']}
     allowed.update(base / f for f in ('README.txt', 'THIRD-PARTY.txt', 'Launch.cmd', 'MOSS Image Quantizer.exe'))
+    allowed.update(base / f for f in SDK_NOTICES)
     temp = target.with_suffix('.tmp')
     resolved=base.resolve()
     with zipfile.ZipFile(temp, 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as z:

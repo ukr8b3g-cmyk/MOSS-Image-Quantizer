@@ -25,6 +25,18 @@ class PortableTests(unittest.TestCase):
             ctx.start()
             self.addCleanup(ctx.stop)
 
+    def test_picker_reentry_and_cleanup(self):
+        def cancel(*args):
+            self.assertEqual(app.choose('dest',self.dest),'')
+            return ''
+        with patch.object(app,'show_picker',side_effect=cancel) as dialog:
+            self.assertEqual(app.choose('dest',self.dest),'')
+            dialog.assert_called_once()
+        with patch.object(app,'show_picker',side_effect=OSError):
+            with self.assertRaises(OSError):app.choose('dest',self.dest)
+        with patch.object(app,'show_picker',return_value=str(self.dest)):
+            self.assertEqual(app.choose('dest',self.dest),str(self.dest))
+
     def test_moving_tree_keeps_presets_and_nested_paths(self):
         prefs = dict(environment=dict(python=str(self.home/'runtime/python.exe'), comfy=''),
                      config=dict(source=str(self.home/'models/test.safetensors'), dest=str(self.dest),

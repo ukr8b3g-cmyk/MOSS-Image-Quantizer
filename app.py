@@ -1,4 +1,4 @@
-"""Local-only browser app with native Windows pickers and one serial worker."""
+"""Local-only desktop and browser app with native Windows pickers and one serial worker."""
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).absolute().parent))
@@ -9,7 +9,7 @@ from analysis import analyze
 from report import document
 from jobs import plan,read_json,write_json
 from tracking import Progress,Gpu
-import secrets,threading,subprocess,webbrowser,time,datetime,os,re,json,hashlib
+import tempfile,secrets,threading,subprocess,webbrowser,time,datetime,os,re,json,hashlib
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 
 TOKEN=secrets.token_urlsafe(24)
@@ -56,6 +56,7 @@ PROBE_LOCK=threading.Lock()
 current=None
 pending=[]
 paused=False
+shutting_down=False
 last=time.monotonic()
 
 def persist():
@@ -146,6 +147,7 @@ def history():
             layers=folder/'layers.json'
             items.append(dict(id=folder.name,source=Path(c['source']).name,modes=c['modes'],action=c['action'],
                 time=time.strftime('%Y/%m/%d %H:%M',time.localtime(path.stat().st_mtime)),report=has,images=c['images'],
+                conversion_seconds=state.get('conversion_seconds'),
                 state=state.get('state','done' if has else 'unknown'),folder=str(folder),quality=state.get('quality',''),
                 layers=list(read_json(layers)) if layers.is_file() else [],cleanup=(folder/'cleanup.json').is_file(),
                 external=bool(c['compare'] and c['baseline'])))
@@ -166,7 +168,14 @@ def saved_layers(uid,mode):
     return layer
 
 
+PICKER_LOCK=threading.Lock()
+
 def choose(key,initial,filename=''):
+    if not PICKER_LOCK.acquire(blocking=False):return ''
+    try:return show_picker(key,initial,filename)
+    finally:PICKER_LOCK.release()
+
+def show_picker(key,initial,filename=''):
     p=Path(initial or ROOT)
     folder=str(p if p.is_dir() else p.parent)
     directory=key in ('dest','comfy','model_root')
@@ -189,13 +198,24 @@ if ($env:MOSS_PICKER -eq 'dir') {
     $dialog.Filter = $env:MOSS_FILTER
     $dialog.FileName = $env:MOSS_NAME
 }
+# The portable launcher has no visible console to own the dialog.
+$owner = New-Object System.Windows.Forms.Form
 try {
-    if ($dialog.ShowDialog() -eq 'OK') {
+    $owner.ShowInTaskbar = $false
+    $owner.FormBorderStyle = 'None'
+    $owner.StartPosition = 'Manual'
+    $owner.Location = [System.Windows.Forms.Cursor]::Position
+    $owner.Size = [System.Drawing.Size]::new(1, 1)
+    $owner.Opacity = 0
+    $owner.TopMost = $true
+    $owner.Show()
+    $owner.Activate()
+    if ($dialog.ShowDialog($owner) -eq 'OK') {
         [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
         if ($env:MOSS_PICKER -eq 'dir') { [Console]::Write($dialog.SelectedPath) }
         else { [Console]::Write($dialog.FileName) }
     }
-} finally { $dialog.Dispose() }
+} finally { $dialog.Dispose(); $owner.Dispose() }
 '''
         return subprocess.check_output(['powershell.exe','-NoProfile','-STA','-Command',script],
             env={**os.environ,'MOSS_PICKER':'dir' if directory else 'file','MOSS_FOLDER':folder,
@@ -210,24 +230,63 @@ try {
         return fd.askopenfilename(**opts,filetypes=[(kind,pattern)])
     finally:root.destroy()
 
+def explorer_selection(name):
+    # Only ask Explorer for selected local files with the dropped basename.
+    if os.name!='nt':return []
+    script=r'''
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$shell = New-Object -ComObject Shell.Application
+foreach ($window in $shell.Windows()) {
+    try {
+        if ([IO.Path]::GetFileName($window.FullName) -ne 'explorer.exe') { continue }
+        foreach ($item in $window.Document.SelectedItems()) {
+            $path = $item.Path
+            if ($path -match '^[A-Za-z]:\\' -and [IO.Path]::GetFileName($path) -eq $env:MOSS_DROP_NAME) {
+                [Console]::WriteLine($path)
+            }
+        }
+    } catch { continue }
+}
+'''
+    try:
+        return subprocess.check_output(['powershell.exe','-NoProfile','-NonInteractive','-STA','-Command',script],
+            env={**os.environ,'MOSS_DROP_NAME':name},encoding='utf8',timeout=3,
+            creationflags=subprocess.CREATE_NO_WINDOW,stderr=subprocess.DEVNULL).splitlines()
+    except (OSError,subprocess.SubprocessError,UnicodeError):return []
+
 def locate(data):
-    # Browser file drops don't disclose absolute paths. Match a small header fingerprint locally.
-    name=Path(data['name']).name
-    if not name.endswith('.safetensors'):return ''
+    # Browsers give us a basename, size and header, not an absolute path.
+    name=data['name']
+    if not name.lower().endswith('.safetensors') or any(c in name for c in '/\\:\0'):return ''
     dirs=[MODELS,portable.OUTPUT,*map(Path,prefs['destinations'])]
-    for value in [data.get('source'),*prefs['recent'],*MODELS.glob('*.safetensors')]:
-        if value:dirs.extend((Path(value).parent,Path(value).resolve().parent))
+    if prefs.get('model_root'):dirs.append(Path(prefs['model_root']))
+    for value in [data.get('source'),data.get('analysisPath'),*prefs['recent'],*models['source'],*MODELS.glob('*.safetensors')]:
+        if value:
+            p=Path(value)
+            dirs.append(p.parent)
+            try:
+                if p.is_symlink():dirs.append(p.resolve().parent)
+            except (OSError,RuntimeError):pass
     if data.get('dest'):dirs.append(Path(data['dest']))
-    matches={}
-    for parent in dict.fromkeys(dirs):
-        p=parent/name
-        try:
-            if p.is_file() and p.stat().st_size==data['size']:
+    def matching(paths):
+        matches={}
+        for p in paths:
+            try:
+                if not p.is_absolute() or p.name.lower()!=name.lower() or not p.is_file():continue
+                stat=p.stat()
+                if stat.st_size!=data['size']:continue
+                if data.get('modified') and abs(stat.st_mtime_ns//1000000-data['modified'])>2:continue
                 with p.open('rb') as f:
                     if hashlib.sha256(f.read(65536)).hexdigest()==data['digest']:
                         matches.setdefault(p.resolve(),str(p))
-        except OSError:continue
-    return next(iter(matches.values())) if len(matches)==1 else ''
+            except (OSError,RuntimeError):continue
+        return matches
+    matches=matching(parent/name for parent in dict.fromkeys(dirs))
+    if len(matches)!=1:
+        selected=matching(map(Path,explorer_selection(name)))
+        if len(selected)==1:return next(iter(selected.values()))
+        return ''
+    return next(iter(matches.values()))
 
 def check(c):
     try:
@@ -257,10 +316,29 @@ def snapshot():
 
 def launch_next():
     global current
-    if active() or not pending or paused:return
+    if shutting_down or active() or not pending or paused:return
     current=pending.pop(0)
-    current.update(active=True,progress=Progress(current['c'],current['details']))
+    current.update(active=True,finished=threading.Event(),progress=Progress(current['c'],current['details']))
     threading.Thread(target=execute,args=(current,),daemon=True).start()
+
+def force_worker(job):
+    # A Popen handle belongs to this job even if another job starts later.
+    with LOCK:
+        if not job.get('active') or not job.get('cancelling'):return
+        proc=job.get('proc')
+        if proc is not None and proc.poll() is None:proc.kill()
+
+def request_stop(job,force=False):
+    if not job.get('cancelling'):
+        job['cancelling']=True
+        timer=threading.Timer(2,force_worker,args=(job,))
+        timer.daemon=True
+        timer.start()
+    if force or job['progress'].event[0]=='save':
+        force_worker(job)
+    elif job.get('stop_path'):
+        job['stop_path'].touch()
+
 
 def execute(job):
     run=job['folder']
@@ -271,12 +349,29 @@ def execute(job):
         write_json(run/'config.json',portable.map_paths({**export_options(job['c']),'runtime':rt},portable.pack))
         env={**os.environ,'PYTHONUTF8':'1','PYTHONUNBUFFERED':'1','MOSS_COMFY':rt['comfy'],
              'MOSS_PYTHON':rt['python'],'MOSS_GPU_UUID':rt['gpu'],'CUDA_VISIBLE_DEVICES':rt['gpu']}
+        if job.get('cancelling'):
+            prog.update(['cancelled',0,1,'Cancelled / 中止しました'])
+            write_json(run/'state.json',dict(state='cancelled',elapsed=prog.snapshot()['elapsed']))
+            return
         write_json(run/'state.json',dict(state='running'))
-        with (run/'job.log').open('w',encoding='utf8') as log:
+        dest=Path(job['c']['dest'])
+        dest.mkdir(parents=True,exist_ok=True)
+        # safetensors creates its own randomly named temporary file. Keep it
+        # inside this job's private folder, managed by the surviving parent.
+        with (tempfile.TemporaryDirectory(dir=dest,prefix='.moss-save-') as stage,
+              tempfile.TemporaryDirectory(prefix='moss-worker-') as scratch,
+              (run/'job.log').open('w',encoding='utf8') as log):
+            env['MOSS_SAVE_DIR']=stage
+            env['TEMP']=env['TMP']=scratch
+            env['MOSS_CANCEL_FILE']=str(Path(scratch)/'cancel')
             with subprocess.Popen([rt['python'],'-B','-s','-u',str(ROOT/'worker.py'),str(run)],cwd=ROOT,
                 stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace',
                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),env=env) as proc:
-                prog.writer_pid=proc.pid
+                with LOCK:
+                    job['proc']=proc
+                    job['stop_path']=Path(env['MOSS_CANCEL_FILE'])
+                    prog.writer_pid=proc.pid
+                    if job.get('cancelling'):force_worker(job)
                 for line in proc.stdout:
                     log.write(line)
                     log.flush()
@@ -284,10 +379,19 @@ def execute(job):
                         try:
                             with LOCK:prog.update(json.loads(line[1:]))
                         except (TypeError,ValueError):pass
-                if proc.wait() and prog.event[0] not in ('error','cancelled'):
+                code=proc.wait()
+                with LOCK:
+                    job.pop('proc',None)
+                    job.pop('stop_path',None)
+                if job.get('cancelling') and prog.event[0]!='done':
+                    prog.update(['cancelled',0,1,'Cancelled / 中止しました'])
+                elif code and prog.event[0] not in ('error','cancelled'):
                     prog.update(['error',0,1,str(run/'job.log')])
+        if prog.event[0]=='cancelled':
+            (run/'sensitivity.json').unlink(missing_ok=True)
         if prog.event[0] not in ('done','error','cancelled'):prog.update(['error',0,1,str(run/'job.log')])
-        write_json(run/'state.json',dict(state=prog.event[0],elapsed=prog.snapshot()['elapsed']))
+        write_json(run/'state.json',dict(state=prog.event[0],elapsed=prog.snapshot()['elapsed'],
+                                         conversion_seconds=prog.conversion_seconds))
     except Exception as e:
         prog.update(['error',0,1,str(e)])
         if run.is_dir():
@@ -296,6 +400,7 @@ def execute(job):
     finally:
         with LOCK:
             job['active']=False
+            if 'finished' in job:job['finished'].set()
             launch_next()
 
 def start(values):
@@ -306,6 +411,7 @@ def start(values):
     runtime=environment.require(c,details,selected,devices.discover())
     RUNS.mkdir(parents=True,exist_ok=True)
     with LOCK:
+        if shutting_down:raise ValueError('Closing / 終了処理中です')
         outputs={p.resolve() for p in paths(c).values()}
         for other in pending+([current] if active() else []):
             if other['outputs'] & outputs:raise ValueError('Already queued / 同じ保存先がすでに予約されています')
@@ -326,11 +432,24 @@ def control(data):
             launch_next()
         elif data['op']=='remove':
             pending[:]=[job for job in pending if job['id']!=data['id']]
-        elif data['op']=='cancel' and active() and current['id']==data['id']:
-            current['folder'].mkdir(parents=True,exist_ok=True)
-            (current['folder']/'cancel').touch()
-            current['cancelling']=True
+        elif data['op'] in ('cancel','force') and active() and current['id']==data['id']:
+            request_stop(current,data['op']=='force')
         return True
+
+def prepare_shutdown(data):
+    global shutting_down
+    with LOCK:
+        job=current if active() else None
+        if (job or pending) and (not data.get('stop') or
+                (job and job['id']!=data.get('id')) or
+                [x['id'] for x in pending]!=data.get('queue')):
+            raise ValueError('Queue changed. Check again. / 実行状況が変わりました。もう一度確認してください。')
+        shutting_down=True
+        pending.clear()
+        if job:request_stop(job,True)
+    if job and not job['finished'].wait(15):
+        with LOCK:shutting_down=False
+        raise TimeoutError('Waiting for cleanup / 一時ファイルの後処理中です。もう一度終了してください。')
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -346,7 +465,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
     def do_GET(self):
         if self.headers.get('Host')!=host:return self.send_error(403)
-        if self.path=='/':return self.send((ROOT/'index.html').read_bytes().replace(b'__TOKEN__',TOKEN.encode()),'text/html; charset=utf-8')
+        if self.path=='/':
+            page=(ROOT/'index.html').read_bytes().replace(b'__TOKEN__',TOKEN.encode())
+            if '--desktop' in sys.argv:page=page.replace(b'<html ',b'<html data-desktop ',1)
+            return self.send(page,'text/html; charset=utf-8')
         if self.path in ('/moss.ico','/favicon.ico'):
             return self.send((ROOT/'assets'/'moss.ico').read_bytes(),'image/x-icon')
         if self.path in ('/ui.js','/setup.js','/style.css'):
@@ -418,12 +540,32 @@ class Handler(BaseHTTPRequestHandler):
                 if not p.is_dir():raise ValueError('Folder / フォルダーを確認してください')
                 os.startfile(p)
                 v=True
-            elif self.path=='/quit' and not active() and not pending:
+            elif self.path=='/quit':
+                prepare_shutdown(args)
                 threading.Thread(target=self.server.shutdown,daemon=True).start()
                 v=True
             else:return self.send_error(404)
             self.send(v)
         except Exception as e:self.send(dict(error=str(e)),code=400)
+
+def connect_desktop(server):
+    # Pass the random port directly to our launcher, without a shared port file.
+    import ctypes,msvcrt
+    arg=sys.argv.index('--desktop')
+    writer,event=map(int,sys.argv[arg+1:arg+3])
+    with os.fdopen(msvcrt.open_osfhandle(writer,os.O_WRONLY|os.O_BINARY),'wb') as pipe:
+        pipe.write(server.server_port.to_bytes(2,'little'))
+    def emergency_stop():
+        # Used only after a second close request and native confirmation.
+        while ctypes.windll.kernel32.WaitForSingleObject(ctypes.c_void_p(event),0xffffffff)==0:
+            with LOCK:
+                args=dict(stop=True,id=current and current['id'],queue=[j['id'] for j in pending])
+            try:prepare_shutdown(args)
+            except (ValueError,TimeoutError):continue
+            server.shutdown()
+            break
+    threading.Thread(target=emergency_stop,daemon=True).start()
+
 
 def serve():
     global host
@@ -437,7 +579,8 @@ def serve():
                 return
     threading.Thread(target=expire,daemon=True).start()
     print('http://'+host,flush=True)
-    if '--test' not in sys.argv:webbrowser.open('http://'+host)
+    if '--desktop' in sys.argv:connect_desktop(server)
+    elif not TEST:webbrowser.open('http://'+host)
     server.serve_forever()
     server.server_close()
 

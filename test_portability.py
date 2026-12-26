@@ -318,11 +318,12 @@ class Cases(unittest.TestCase):
                    runtime=environment.require(config,plan(config),diagnosis()))
         with patch.object(app,'current',state),patch.object(app,'pending',[]):
             app.control({'op':'cancel','id':'new'})
-            self.assertTrue((run/'cancel').is_file())
-            with patch.object(app.subprocess,'Popen',side_effect=RuntimeError('worker test')):
+            self.assertTrue(state['cancelling'])
+            with patch.object(app.subprocess,'Popen') as start:
                 app.execute(state)
-        self.assertEqual(state['progress'].event[0],'error')
+                start.assert_not_called()
+        self.assertEqual(state['progress'].event[0],'cancelled')
         self.assertTrue((run/'config.json').is_file())
-        self.assertEqual(read_json(run/'state.json')['state'],'error')
+        self.assertEqual(read_json(run/'state.json')['state'],'cancelled')
 
 if __name__=='__main__':unittest.main(verbosity=2)

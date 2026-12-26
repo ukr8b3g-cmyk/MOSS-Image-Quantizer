@@ -101,7 +101,7 @@ def encode(w,fmt,rows,panels):
     data['comfy_quant']=t.tensor(list(json.dumps(meta).encode()),dtype=t.uint8)
     return {k:v.contiguous().cpu() for k,v in data.items()}
 
-def export(c,outputs,calibration,protect,progress,device='cuda',created=None,source_hash=None):
+def export(c,outputs,calibration,protect,progress,device='cuda',created=None,source_hash=None,cancel=None):
     src=c['source']
     prefix=inspect(src)
     panels={}
@@ -137,7 +137,7 @@ def export(c,outputs,calibration,protect,progress,device='cuda',created=None,sou
             # Capture before notifying the parent, even if the worker holds the GIL during save_file.
             size=sum(v.numel()*v.element_size() for v in stores[mode].values())
             progress('save',pos,len(outputs),dict(name=path.name,size=size,start=write_count(os.getpid())))
-            tmp=path.with_name('.moss-'+uuid.uuid4().hex+'.safetensors')
+            tmp=Path(os.environ.get('MOSS_SAVE_DIR',path.parent))/('.moss-'+uuid.uuid4().hex+'.safetensors')
             try:
                 meta={'preset':mode,'source':Path(src).name,'counts':json.dumps(counts[mode]),'algorithm':'MOSS Quantizer 0.2',
                       'moss_role':'candidate','moss_source_sha256':source_id,
@@ -149,6 +149,7 @@ def export(c,outputs,calibration,protect,progress,device='cuda',created=None,sou
                 stores.pop(mode).clear()
                 with open_weights(tmp) as r:
                     if set(r.keys())!=expected:raise ValueError('Incomplete file')
+                if cancel:cancel()
                 if os.path.lexists(path):raise FileExistsError(path)
                 tmp.rename(path)
                 if created:created(path)

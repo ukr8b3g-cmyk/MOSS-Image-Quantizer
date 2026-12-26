@@ -59,15 +59,18 @@ class Test(unittest.TestCase):
             w=t.arange(256,dtype=t.bfloat16).view(1,256)
             save_file({'layers.0.proj.o.weight':w,'other':t.ones(2)},str(src))
             outputs={mode:folder/(mode+'.safetensors') for mode in ('int8','fp8')}
+            stage=folder/'stage'
+            stage.mkdir()
             stores=[]
             def write(data,path,metadata):
+                self.assertEqual(Path(path).parent,stage)
                 save_file(data,path,metadata=metadata)
                 stores.append(data)
             def reopen(path):
                 if Path(path)!=src:
                     self.assertFalse(stores[-1], 'Output still resident at verification')
                 return open_weights(path)
-            with patch.object(codec,'inspect',return_value=''), \
+            with patch.dict(os.environ,MOSS_SAVE_DIR=str(stage)),patch.object(codec,'inspect',return_value=''), \
                  patch.object(codec,'save_file',side_effect=write), \
                  patch.object(codec,'open_weights',side_effect=reopen):
                 codec.export({'source':str(src)},outputs,{},[],lambda *args:None,device='cpu')

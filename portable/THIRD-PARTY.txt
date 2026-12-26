@@ -23,3 +23,7 @@ text encoder. Check the terms of any model you select before sharing outputs.
 
 各ライブラリのライセンスと著作権表示は同梱ファイルをご覧ください。
 Microsoft および NVIDIA のコンポーネントには各社の利用条件が適用されます。
+
+The desktop launcher links the Microsoft Edge WebView2 SDK loader.
+See WebView2-LICENSE.txt and WebView2-NOTICE.txt. The Evergreen WebView2
+Runtime is provided by the operating environment, not bundled in this ZIP.

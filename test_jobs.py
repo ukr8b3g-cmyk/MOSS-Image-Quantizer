@@ -28,6 +28,100 @@ class Jobs(unittest.TestCase):
         self.dest=Path(self.c['dest'])
         self.dest.mkdir()
 
+    def test_conversion_excludes_all_writes(self):
+        c=normalize(dict(self.c,action='save',modes=['fp8','int8']))
+        with patch('tracking.time.monotonic',return_value=10) as clock:
+            prog=Progress(c,plan(c))
+            self.assertIsNone(prog.snapshot()['conversion_seconds'])
+            clock.return_value=83.125
+            prog.update(['save',0,2,dict(start=None,size=123,name='a')])
+            clock.return_value=110
+            prog.update(['save',1,2,dict(start=None,size=123,name='b')])
+            clock.return_value=600
+            prog.update(['done',1,1,''])
+            self.assertEqual(prog.snapshot()['conversion_seconds'],73.125)
+            self.assertEqual(prog.snapshot()['elapsed'],590)
+
+    def test_drop_matching(self):
+        import hashlib
+        a=self.root/'モデル'/'custom.SAFETENSORS'
+        a.parent.mkdir()
+        a.write_bytes(b'header')
+        info=dict(name=a.name,size=6,digest=hashlib.sha256(b'header').hexdigest(),
+                  modified=a.stat().st_mtime_ns//1000000)
+        with patch.dict(app.prefs,recent=[],destinations=[],model_root=''), \
+             patch.dict(app.models,source=[]),patch.object(app,'explorer_selection',return_value=[]) as selected:
+            self.assertEqual(app.locate(info),'')
+            selected.return_value=[str(a)]
+            self.assertEqual(app.locate(info),str(a))
+            self.assertEqual(app.locate(dict(info,digest='bad')),'')
+            self.assertEqual(app.locate(dict(info,modified=info['modified']-1000)),'')
+            self.assertEqual(app.locate(dict(info,name='../custom.SAFETENSORS')),'')
+            selected.reset_mock()
+            app.prefs['model_root']=str(a.parent)
+            self.assertEqual(app.locate(info),str(a))
+            app.prefs['model_root']=''
+            app.models['source']=[str(a.parent/'other.safetensors')]
+            self.assertEqual(app.locate(info),str(a))
+            selected.assert_not_called()
+            b=self.dest/a.name
+            b.write_bytes(a.read_bytes())
+            selected.return_value=[]
+            self.assertEqual(app.locate(dict(info,modified=None,dest=str(self.dest))),'')
+            selected.return_value=[str(b)]
+            self.assertEqual(app.locate(dict(info,modified=None,dest=str(self.dest))),str(b))
+
+    def test_stop_private_worker_and_clean_only_its_files(self):
+        import threading,time
+        c=normalize(dict(self.c,action='save',modes=['fp8']))
+        keep=self.dest/'.tmp-unrelated'
+        keep.write_bytes(b'keep')
+        script=self.root/'worker.py'
+        script.write_text("""import os,sys,time
+from pathlib import Path
+stage=Path(os.environ['MOSS_SAVE_DIR'])
+(stage/'.tmp-interrupted').write_bytes(b'partial')
+scratch=Path(os.environ['TEMP'])
+(scratch/'cache').write_bytes(b'test')
+run=Path(sys.argv[1])
+(run/'sensitivity.json').write_text('[]')
+(run/'folders').write_text(str(stage)+'\\n'+str(scratch),encoding='utf8')
+print('@["save",0,1,"file"]' if run.name=='save' else '@["quant",1,168,"layer"]',flush=True)
+time.sleep(60)
+""",encoding='utf8')
+        rt=dict(python=sys.executable,comfy='',gpu='')
+        for mode in ('save','force','timeout','quit'):
+            folder=self.root/mode
+            job=dict(id=mode,folder=folder,active=True,c=c,runtime=rt,finished=threading.Event(),
+                     progress=Progress(c,plan(c)))
+            with self.subTest(mode=mode),patch.multiple(app,ROOT=self.root,current=job,pending=[],shutting_down=False):
+                thread=threading.Thread(target=app.execute,args=(job,))
+                thread.start()
+                try:
+                    limit=time.monotonic()+8
+                    while job['progress'].event[0]=='start' and time.monotonic()<limit:time.sleep(.02)
+                    proc=job['proc']
+                    app.control(dict(op='force',id='wrong'))
+                    self.assertIsNone(proc.poll())
+                    if mode=='quit':
+                        app.pending.append(dict(id='waiting'))
+                        with self.assertRaises(ValueError):app.prepare_shutdown({})
+                        app.prepare_shutdown(dict(stop=True,id=mode,queue=['waiting']))
+                        self.assertFalse(app.pending)
+                    else:
+                        app.control(dict(op='cancel',id=mode))
+                        if mode=='force':app.control(dict(op='force',id=mode))
+                    self.assertTrue(job['finished'].wait(6))
+                    self.assertIsNotNone(proc.poll())
+                    self.assertEqual(read_json(folder/'state.json')['state'],'cancelled')
+                    for path in (folder/'folders').read_text(encoding='utf8').splitlines():
+                        self.assertFalse(Path(path).exists())
+                    self.assertFalse((folder/'sensitivity.json').exists())
+                    self.assertEqual(keep.read_bytes(),b'keep')
+                finally:
+                    if job.get('proc'):job['proc'].kill()
+                    thread.join(5)
+
     def test_isolated(self):
         existing=paths(self.c)['hq']
         existing.write_bytes(b'keep even on collision')
@@ -210,7 +304,7 @@ class Jobs(unittest.TestCase):
     def exercise_worker(self,mode='hq',failure=False,profile='auto',strategy=None):
         c=normalize(dict(self.c,action='save',modes=[mode],vae='',baseline='',balanced_profile=profile))
         c['runtime']=environment.require(c,plan(c),diagnosis())
-        def export(c,out,rows,protect,progress,device,source_hash):
+        def export(c,out,rows,protect,progress,device,source_hash,cancel):
             self.assertEqual(len(source_hash()),64)
             self.assertEqual(c['source'],self.c['source'])
             if strategy:

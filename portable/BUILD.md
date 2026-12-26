@@ -4,7 +4,7 @@
 
 ## Windows x64 build
 
-Use a clean checkout in a short local path. The build machine needs Python 3.11+ with the Windows launcher, PowerShell, curl, uv, Visual Studio 2022 with the x64 C++ tools, redistributable CRT and the Windows SDK. The app uses its own embedded Python 3.13.17. An end user only needs the extracted package, a browser and hardware appropriate to the selected format.
+Use a clean checkout in a short local path. The build machine needs Python 3.11+ with the Windows launcher, PowerShell, curl, uv, Visual Studio 2022 with the x64 C++ tools, redistributable CRT and the Windows SDK. The app uses its own embedded Python 3.13.17. The native launcher uses the installed Microsoft Edge WebView2 Runtime. The build script verifies the pinned WebView2 SDK archive before linking the static loader. Launch.cmd starts the browser edition.
 
 Run these commands in PowerShell at the repository root.
 
@@ -20,7 +20,7 @@ The builder checks the embedded Python and PyTorch download hashes. The package 
 
 ## 日本語
 
-ビルド用 PC では Python 3.11 以降と py ランチャー、PowerShell、curl、uv、Visual Studio 2022 の C++ x64 ツール・再頒布用 CRT・Windows SDK を使用します。利用者用の Python は同梱されます。
+ビルド用 PC では Python 3.11 以降と py ランチャー、PowerShell、curl、uv、Visual Studio 2022 の C++ x64 ツール・再頒布用 CRT・Windows SDK を使用します。ビルド時に指定版の WebView2 SDK を取得し、SHA-256 を照合してローダーを静的リンクします。利用者用の Python は同梱されます。専用画面にはインストール済みの WebView2 Runtime を使用します。ブラウザー版は Launch.cmd で起動できます。
 
 短いパスの新しい作業フォルダーで、上のコマンドをリポジトリ直下から実行します。CPU と NVIDIA の共通 ZIP を1本作成します。ビルド環境にインストール済みでも、配布用の `runtime` に `vcruntime140_threads.dll` が必要です。初回は数 GB のダウンロードが発生します。
 

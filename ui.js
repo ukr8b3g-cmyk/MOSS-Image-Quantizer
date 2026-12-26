@@ -6,6 +6,7 @@ const tr=s=>s.split('|')[$('lang').value==='ja'?0:1]??s
 const fmt=n=>n.toLocaleString($('lang').value==='ja'?'ja-JP':'en-US',{maximumFractionDigits:2})
 const byteText=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?fmt(b/1e6)+' MB':b>=1e3?fmt(b/1e3)+' kB':Math.floor(b)+' B'
 const timeText=s=>s==null?'—':(s>=3600?Math.floor(s/3600)+':':'')+[Math.floor(s/60)%60,Math.floor(s)%60].map(x=>String(x).padStart(2,'0')).join(':')
+const conversionTime=s=>s.conversion_seconds==null?'':tr('変換時間 |Conversion time ')+timeText(Math.round(s.conversion_seconds))
 const base=p=>p.replaceAll('/','\\').split('\\').pop()
 let disconnected=false,closing=false
 function connectionLost(){
@@ -18,7 +19,36 @@ function connectionLost(){
 function request(path,data){
  return fetch('/'+path,{method:'POST',headers:{'X-Moss':document.querySelector('meta[name=session]').content,'Content-Type':'application/json'},body:JSON.stringify(data)})
 }
+// The desktop host accepts requests only from its own loopback page.
+const desktop=document.documentElement.hasAttribute('data-desktop')?window.chrome?.webview:null
+const dialogs=new Map()
+let nextDialog=0
+function nativePath(action,data={},file){
+ const id=String(++nextDialog)
+ const parts=[id,action,data.key||'',data.path||'',data.name||'']
+ if(parts.some(v=>/[\r\n\0]/.test(v)))return Promise.reject(Error(tr('パスを確認してください。|Check the path.')))
+ return new Promise((resolve,reject)=>{
+  dialogs.set(id,{resolve,reject})
+  try{
+   const message=parts.join('\n')
+   if(file)desktop.postMessageWithAdditionalObjects(message,[file])
+   else desktop.postMessage(message)
+  }catch(e){dialogs.delete(id);reject(e)}
+ })
+}
+desktop?.addEventListener('message',e=>{
+ if(e.data==='close'){
+  if(!closing&&!$('quit')?.disabled)$('quit')?.click()
+  return
+ }
+ const [id,status,path]=e.data.split('\n'),entry=dialogs.get(id)
+ if(!entry)return
+ dialogs.delete(id)
+ if(status==='ok')entry.resolve(path)
+ else entry.reject(Error(tr('開けませんでした。パスとアクセス権を確認してください。|Could not open. Check the path and permissions.')))
+})
 const api=async(path,data={})=>{
+ if(desktop&&(path==='pick'||path==='open'))return nativePath(path,data)
  let r
  try{r=await request(path,data)}catch{
   connectionLost()
@@ -128,12 +158,19 @@ function drops(id,key){
   guard(async()=>{
    if(!f&&text)return usePath(key,text)
    if(!f||!f.name.toLowerCase().endsWith('.safetensors'))throw Error(tr('safetensors ファイルを選択してください。|Choose a safetensors file.'))
+   if(desktop?.postMessageWithAdditionalObjects){
+    // A virtual file dragged from an archive may have no filesystem path.
+    const full=await nativePath('drop',{key},f).catch(()=>'')
+    if(full)return usePath(key,full)
+    return pick(key,f.name)
+   }
    const buf=await crypto.subtle.digest('SHA-256',await f.slice(0,65536).arrayBuffer())
    const digest=Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('')
-   const path=await api('locate',{source:$('source').value,dest:$('dest').value,name:f.name,size:f.size,digest})
+   const path=await api('locate',{source:$('source').value,analysisPath:$('analysisPath').value,dest:$('dest').value,name:f.name,size:f.size,modified:f.lastModified,digest})
    if(path)return usePath(key,path)
-   alertUser(tr('ブラウザーから場所を取得できません。ファイルを選択してください。|The browser hid the path. Select the file to confirm its location.'))
-   await pick(key,f.name)
+   const chosen=await api('pick',{key,path:$(key).value||state.model_root||$('source').value,name:f.name})
+   if(chosen)return usePath(key,chosen.replaceAll('/','\\'))
+   alertUser(tr('場所を特定できませんでした。「参照」で選ぶか、歯車の「モデルフォルダー」に保存場所を指定してください。|Use Browse to select the file or set its folder under Environment → Models folder.'))
   })()
  }
 }
@@ -212,7 +249,8 @@ function refresh(){
  $('teRow').hidden=native
  $('cal').readOnly=native
  $('resetCal').hidden=!native||JSON.stringify(c.cal)===JSON.stringify(state.standardPrompts)
- put('calHint',tr(needsCal&&native?'キャリブレーションあり · 内蔵の標準プロンプトを使用します。独自の文章を使う場合は実行環境で ComfyUI を選択してください。|Calibration uses built-in prompts. Select ComfyUI in Environment to use custom prompts.':needsCal?'キャリブレーションあり · ComfyUI と Qwen3.5-9B を使用します。画像や VAE は不要です。|Calibration uses ComfyUI and Qwen3.5-9B. No images or VAE needed.':'キャリブレーションなし · ComfyUI やテキストエンコーダーは不要です。|No calibration, ComfyUI or text encoder needed.'))
+ put('calHint',tr(needsCal&&native?'キャリブレーションあり · 内蔵プロンプトを使用|Calibration uses built-in prompts':needsCal?'キャリブレーションあり · ComfyUI と Qwen3.5-9B|Calibration uses ComfyUI and Qwen3.5-9B':'キャリブレーションなし|No calibration required'))
+ put('calInfo',tr(needsCal&&native?'キャリブレーションあり · 内蔵の標準プロンプトを使用します。独自の文章を使う場合は実行環境で ComfyUI を選択してください。|Calibration uses built-in prompts. Select ComfyUI in Environment to use custom prompts.':needsCal?'キャリブレーションあり · ComfyUI と Qwen3.5-9B を使用します。画像や VAE は不要です。|Calibration uses ComfyUI and Qwen3.5-9B. No images or VAE needed.':'キャリブレーションなし · ComfyUI やテキストエンコーダーは不要です。|No calibration, ComfyUI or text encoder needed.'))
  $('balancedProfile').hidden=!c.modes.includes('balanced')
  const profile=c.balanced_profile
  put('profileHint',profile==='auto'
@@ -234,7 +272,6 @@ function refresh(){
    put('facts','MOSS-Image · BF16 · 42 '+tr('ブロック|blocks')+' · '+fmt(d.size/1e9)+' GB · '+tr('ドロップで変更|Drop to replace'))
    summary(c,d)
    if(d.problem){
-    if(d.problem.includes('Qwen3.5'))$('calOptions').open=true
     throw Error(d.problem)
    }
    plans=d;$('go').disabled=pending||disconnected
@@ -306,7 +343,7 @@ function drawProgress(s){
  if(s.paused)$('queue').prepend(el('p',tr('次の処理を保留しています。|Queue is on hold.')))
  $('ongoing').hidden=!s.active||view==='convert'
  $('progressPanel').hidden=!s.event||s.id===hiddenJob
- $('quit').disabled=!!(s.active||waiting.length)
+ $('forceStop').hidden=!s.active||!s.cancelling
  goLabel()
  if(!s.event)return
  const [stage,i,n,detail]=s.event,caption=tr(phases[stage]||stage)
@@ -320,7 +357,7 @@ function drawProgress(s){
  $('outcome').hidden=s.active
  if(!s.active){
   $('outcome').classList.toggle('error',stage==='error')
-  put('outcome',stage==='done'?timeText(s.elapsed)+' · '+detail:msg(detail))
+  put('outcome',stage==='done'?[conversionTime(s),detail].filter(Boolean).join(' · '):msg(detail))
   return
  }
  put('pct',s.percent+'%');$('overall').value=s.percent
@@ -351,11 +388,12 @@ function drawProgress(s){
    metric(tr('転送速度|Write speed'),save.speed==null?tr('計測中|Measuring'):byteText(save.speed)+'/s'),
    metric(tr('このファイルの残り時間（目安）|File ETA'),timeText(save.eta)))
  }
- stats.append(metric(tr('経過時間|Elapsed'),timeText(s.elapsed)))
+ if(s.conversion_seconds!=null)stats.append(metric(tr('変換時間|Conversion time'),timeText(Math.round(s.conversion_seconds))))
+ else stats.append(metric(tr('経過時間|Elapsed'),timeText(s.elapsed)))
  if(!save)stats.append(metric(tr('全体の残り時間（目安）|Est. time left'),timeText(s.remaining)))
  if(s.rate&&calibrating)stats.append(metric(tr('校正速度|Calibration speed'),s.rate>=1?s.rate.toFixed(2)+' it/s':(1/s.rate).toFixed(2)+' s/it'),metric(tr('このプロンプトの残り時間|Current prompt ETA'),timeText(Math.round((s.steps-s.step)/s.rate))))
  $('log').replaceChildren(...s.log.map(([t,k,m])=>el('div',timeText(t)+'   '+tr(phases[k]||k)+' '+captionFor(m))))
- if(s.cancelling)put('detail',tr('現在の処理の区切りで中止します。|Stopping at the next safe point.'))
+ if(s.cancelling)put('detail',tr('停止して一時ファイルを削除します。応答がない場合は自動で強制停止します。|Stopping and removing temporary files. An unresponsive worker will be stopped automatically.'))
 }
 let timer=0,statusVersion=0
 async function poll(){
@@ -426,6 +464,7 @@ function drawHistory(){
   const stat=tr(phases[item.state]||item.state)
   const mode=tr({save:'変換して保存|Convert & save',both:'変換＋比較|Save & compare',compare:'比較のみ|Compare only'}[item.action])
   d.append(el('small',item.time+' · '+stat+' · '+mode),el('h3',item.source),el('small',item.modes.map(names).join(', ')+(item.cleanup?tr(' · 一時モデル削除済み| · Temporary models removed'):'')+(item.report&&!item.images?tr(' · 数値のみ| · Metrics only'):'')))
+  if(item.state==='done'&&conversionTime(item))d.append(el('small',conversionTime(item)))
   const note=qualityNote(item.quality);if(note)d.append(note)
   if(item.report){
    const a=el('a',tr('レポート ↗|Report ↗'),'button')
@@ -547,13 +586,39 @@ async function setup(){
  $('autoName').onclick=()=>{$('name').value='';refresh()}
  $('openDest').onclick=guard(()=>api('open',{path:$('dest').value}))
  $('go').onclick=guard(start)
+ $('forceStop').onclick=guard(()=>control({op:'force',id:last.id}))
  $('cancel').onclick=guard(()=>control({op:'cancel',id:last.id}))
  $('hold').onclick=guard(()=>control({op:'hold',paused:!last.paused}))
  $('hideJob').onclick=()=>{hiddenJob=last.id;drawProgress(last)}
  $('record').onclick=guard(()=>api('open',{path:last.folder}))
  $('openSaved').onclick=guard(()=>api('open',{path:last.event[3]}))
  $('ongoing').onclick=()=>{goPage('convert');$('progressPanel').scrollIntoView({block:'start'})}
- $('quit').onclick=guard(async()=>{await destinationSave;await api('quit');closing=true;clearTimeout(timer);document.body.textContent=tr('終了しました。このタブを閉じてください。|You can close this tab now.')})
+ $('quit').onclick=guard(async()=>{
+  $('quit').disabled=true
+  try{
+   if(desktop)last=await api('status')
+   const queue=(last.queue||[]).map(j=>j.id)
+   const stop=!!(last.active||queue.length)
+   if(stop&&!confirm(tr('変換を強制停止し、待機中のジョブをすべて取り消して終了しますか？ 保存済みのファイルは残ります。|Stop the worker, discard all queued jobs and exit? Completed files will be kept.')))return
+   await destinationSave
+   await api('quit',{stop,id:last.id,queue})
+   closing=true;clearTimeout(timer)
+   // Startup probes may still be completing when the window closes.
+   document.body.inert=true
+   if(!desktop){
+    for(const child of document.body.children)child.hidden=true
+    document.body.append(el('p',tr('終了しました。このタブを閉じてください。|You can close this tab now.')))
+   }
+  }finally{
+   if(!closing){
+    $('quit').disabled=false
+    if(!disconnected)desktop?.postMessage('0\nstay')
+   }
+  }
+ })
+ desktop?.postMessage('0\nready')
+ $('calOptions').onclick=()=>$('calDialog').showModal()
+ $('closeCal').onclick=()=>$('calDialog').close()
  $('presetBtn').onclick=()=>{$('presets').showModal();$('presetName').focus()}
  $('closePreset').onclick=()=>$('presets').close()
  $('savePreset').onclick=guard(savePreset)
