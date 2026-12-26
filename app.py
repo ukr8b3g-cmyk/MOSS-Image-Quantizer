@@ -276,6 +276,7 @@ def execute(job):
             with subprocess.Popen([rt['python'],'-B','-s','-u',str(ROOT/'worker.py'),str(run)],cwd=ROOT,
                 stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace',
                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),env=env) as proc:
+                prog.writer_pid=proc.pid
                 for line in proc.stdout:
                     log.write(line)
                     log.flush()

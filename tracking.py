@@ -1,7 +1,22 @@
 """Progress for real work only. Waiting is not a timed inference step."""
-import time,threading,math
+import time,threading,math,os
 from devices import discover,select
 from collections import deque
+
+def write_count(pid):
+    """Windows preallocates the safetensors file. Measure the writer's I/O instead."""
+    if os.name!='nt' or not pid:return None
+    import ctypes as ct
+    kernel=ct.windll.kernel32
+    open_process=kernel.OpenProcess
+    open_process.restype=ct.c_void_p
+    handle=ct.c_void_p(open_process(0x1000,False,pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:return None
+    try:
+        counters=(ct.c_uint64*6)()  # IO_COUNTERS.WriteTransferCount
+        if kernel.GetProcessIoCounters(handle,ct.byref(counters)):return counters[4]
+    finally:
+        kernel.CloseHandle(handle)
 
 def comparison_models(c):
     return ['bf16']+(['ctq'] if c['include_ctq'] else [])+c['modes']
@@ -48,6 +63,8 @@ class Progress:
         self.event=['start',0,1,'']
         self.index=0
         self.end=None
+        self.writer_pid=None
+        self.saving=None
 
     def update(self,event):
         stage,i,n,detail=event
@@ -55,6 +72,11 @@ class Progress:
             self.tasks=[task for task in self.tasks if task[0]!='rank']
             self.total=sum(task[2] for task in self.tasks)
         now=time.monotonic()
+        self.saving=None
+        if stage=='save' and isinstance(detail,dict):
+            if detail['start'] is not None and detail['size']>0:
+                self.saving=(detail['start'],detail['size'],deque([(now,0)]))
+            event=[stage,i,n,detail['name']]
         key=(stage,detail if stage in ('load','warm','sample') else '')
         if key!=self.key:
             self.last=now
@@ -73,6 +95,19 @@ class Progress:
             if i-self.origin>=2 and now-self.last>.2:self.rate=(i-self.origin)/(now-self.last)
             break
 
+    def save_stats(self,now):
+        start,size,samples=self.saving
+        count=write_count(self.writer_pid)
+        if count is None:return None
+        written=min(size,max(samples[-1][1],count-start))
+        # Use recent throughput so cache bursts don't dominate a long USB save.
+        if now-samples[-1][0]>=.25:samples.append((now,written))
+        while len(samples)>2 and samples[1][0]<=now-8:samples.popleft()
+        elapsed=now-samples[0][0]
+        speed=(written-samples[0][1])/elapsed if elapsed>=1 else None
+        eta=math.ceil((size-written)/speed) if speed and written<size else None
+        return dict(written=written,total=size,speed=speed,eta=eta)
+
     def snapshot(self):
         stage,i,n,detail=self.event
         now=self.end or time.monotonic()
@@ -81,6 +116,14 @@ class Progress:
         if self.rate and i<n and not self.end:
             data['eta']=round((n-i)/self.rate)
             data['remaining']=round(data['eta']+sum(task[2] for task in self.tasks[self.index+1:]))
+        if self.saving:
+            save=self.save_stats(now)
+            if save:
+                data['save']=save
+                fraction=(i+save['written']/save['total'])/n
+                work=sum(x[2] for x in self.tasks[:self.index])+self.tasks[self.index][2]*fraction
+                self.percent=max(self.percent,min(99,math.floor(100*work/self.total)))
+                data['percent']=self.percent
         if stage in ('load','warm','sample') and detail in self.models:
             data.update(repeat=sum(1 for s,label,_ in self.tasks[:self.index+1] if (s,label)==(stage,detail)),repeats=self.repeats)
         if stage in ('sample','cal'):

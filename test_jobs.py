@@ -103,6 +103,37 @@ class Jobs(unittest.TestCase):
         t.update(['wait',0,5,'11500'])
         self.assertIsNone(t.snapshot()['remaining'])
 
+    def test_save_bytes_rate_stall_and_multiple_files(self):
+        c=normalize(dict(self.c,action='save',modes=['hq','int8']))
+        p=Progress(c,plan(c))
+        p.writer_pid=123
+        with patch('tracking.time.monotonic') as clock,patch('tracking.write_count') as count:
+            clock.return_value=p.start
+            p.update(['save',0,2,dict(name='a.safetensors',size=5_000_000_000,start=12_000_000_000)])
+            count.return_value=12_000_000_000
+            initial=p.snapshot()
+            self.assertIsNone(initial['save']['eta'])
+            clock.return_value+=5
+            count.return_value+=2_500_000_000
+            first=p.snapshot()
+            self.assertEqual(first['event'],['save',0,2,'a.safetensors'])
+            self.assertEqual(first['save'],dict(written=2_500_000_000,total=5_000_000_000,speed=500_000_000,eta=5))
+            self.assertGreater(first['percent'],initial['percent'])
+            clock.return_value+=10
+            self.assertEqual(p.snapshot()['save']['speed'],0)
+            self.assertIsNone(p.snapshot()['save']['eta'])
+            count.return_value+=2_500_000_120
+            self.assertEqual(p.snapshot()['save']['written'],5_000_000_000)
+            p.update(['save',1,2,'a.safetensors'])
+            p.update(['save',1,2,dict(name='b.safetensors',size=123,start=count.return_value)])
+            second=p.snapshot()
+            self.assertEqual(second['save'],dict(written=0,total=123,speed=None,eta=None))
+            self.assertGreaterEqual(second['percent'],first['percent'])
+            count.return_value=None
+            self.assertNotIn('save',p.snapshot())
+            p.update(['cancelled',0,1,'cancelled'])
+            self.assertNotIn('save',p.snapshot())
+
     def test_live_tab_renews_idle_timeout_without_polling(self):
         handler=MagicMock()
         handler.wfile.write.side_effect=[None,None,BrokenPipeError()]

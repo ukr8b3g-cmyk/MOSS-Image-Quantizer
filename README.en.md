@@ -8,14 +8,14 @@ Convert MOSS-Image BF16 checkpoints on Windows, including compatible merges. Wit
 
 ## MOSS Image Quantizer Portable
 
-| Windows x64 · v1.0.0 | ZIP download | Extracted | Supported formats |
+| Windows x64 · v1.0.1 | ZIP download | Extracted | Supported formats |
 |---|---:|---:|---|
-| **[NVIDIA Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | All six, including INT8 HQ and Balanced |
-| **[CPU Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | Standard INT8 and FP8 |
+| **[NVIDIA Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | All six, including INT8 HQ and Balanced |
+| **[CPU Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | Standard INT8 and FP8 |
 
-[Release notes and SHA-256 files](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0) · [Source ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Build instructions](portable/BUILD.md)
+[Release notes and SHA-256 files](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.1) · [Source ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Build instructions](portable/BUILD.md)
 
-Choose **one** ZIP. The `app` folder is about 2.62 MB, including 2.34 MB of built-in prompt data. Most of the package is Python, PyTorch and supporting libraries. Model weights are separate. Sizes use decimal MB and GB.
+Choose **one** ZIP. The `app` folder is about 2.63 MB, including 2.34 MB of built-in prompt data. Most of the package is Python, PyTorch and supporting libraries. Model weights are separate. Sizes use decimal MB and GB.
 
 1. Extract the entire ZIP to a short, writable path. Open **`MOSS Image Quantizer.exe`**. Choose **English** in the top right. The app checks its environment in the background. If the browser stays closed, run `Launch.cmd` and open the local URL it prints.
 2. Under **Input model → Browse**, select a [MOSS-Image Base or SFT BF16 checkpoint](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) or a compatible merge. The file can stay where it is. Files in `models` also appear as suggestions.
@@ -113,6 +113,8 @@ An existing ComfyUI or Forge server can stay running. The app uses a separate lo
 Source edition startup overrides are `MOSS_APP_PYTHON`, `MOSS_COMFY`, `MOSS_PYTHON` and `MOSS_GPU`. They take precedence over saved values at launch.
 
 ## Formats and output
+
+**Save progress on Windows (v1.0.1).** The lower bar tracks the current file. **Written**, **Write speed** and **File ETA** use the worker’s write counter and recent throughput. Estimates can change as the drive cache fills. Wait for **Complete** before closing the app. See the [USB conversion test](README.md#gpu-conversion-from-a-usb-drive) for measured times.
 
 | Format | Projection allocation | Estimated size |
 |---|---|---:|

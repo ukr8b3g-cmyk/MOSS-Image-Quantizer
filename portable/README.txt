@@ -12,6 +12,8 @@ CPU 版は FP8 と通常の INT8 に対応。NVIDIA 版で全6形式を使うに
 必要です。目安は VRAM 16 GB、システムメモリ 32 GB です。
 標準の保存先は output です。USB の場合、大きなファイルに対応した NTFS または
 exFAT を使用してください。別の保存先を選ぶと記憶し、見つからないときは output に戻ります。
+保存中はファイルごとの書き込み済み容量、転送速度、残り時間の目安が表示されます。
+「完了」が表示されるまでドライブを取り外さないでください。
 右上の電源ボタンで終了してからフォルダー全体を移動します。更新時は新しい版に
 data、models、output を引き継ぎます。設定や履歴にはファイル名や外部パスが含まれます。
 
@@ -24,5 +26,7 @@ CPU supports FP8 and standard INT8. All six formats require the NVIDIA edition, 
 compatible driver and a BF16-capable GPU. Allow at least 11,500 MiB free VRAM for standard
 calibration. Suggested configuration for calibration is 16 GB VRAM and 32 GB system RAM.
 The app remembers an existing destination and falls back to output if it goes missing.
+During a save, check the bytes written, write speed and estimated time left for the current file.
+Wait for Complete before disconnecting the drive.
 Use NTFS or exFAT for large model files. Quit via the power button before moving the folder.
 To upgrade, keep data, models and output. Settings and history may contain private paths.

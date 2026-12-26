@@ -8,14 +8,14 @@ Windows で MOSS-Image の BF16 モデルを小さなファイルに変換しま
 
 ## MOSS Image Quantizer Portable の使い方
 
-| Windows x64 向け v1.0.0 | ZIP 容量 | 展開後 | 使える形式 |
+| Windows x64 向け v1.0.1 | ZIP 容量 | 展開後 | 使える形式 |
 |---|---:|---:|---|
-| **[NVIDIA 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | INT8 HQ、Balanced を含む全6形式 |
-| **[CPU 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | 通常の INT8 と FP8 |
+| **[NVIDIA 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | INT8 HQ、Balanced を含む全6形式 |
+| **[CPU 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | 通常の INT8 と FP8 |
 
-[リリースノートと SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0) · [ソース版 ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [ポータブル版の作成方法](portable/BUILD.md)
+[リリースノートと SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.1) · [ソース版 ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [ポータブル版の作成方法](portable/BUILD.md)
 
-ダウンロードは**どちらか1つ**で十分です。アプリ本体の `app` フォルダーは、標準プロンプトのデータ約 2.34 MB を含めて約 2.62 MB です。パッケージの大部分は同梱の Python や PyTorch などが占めています。モデルは別途ご用意ください。表の容量は十進表記です。
+ダウンロードは**どちらか1つ**で十分です。アプリ本体の `app` フォルダーは、標準プロンプトのデータ約 2.34 MB を含めて約 2.63 MB です。パッケージの大部分は同梱の Python や PyTorch などが占めています。モデルは別途ご用意ください。表の容量は十進表記です。
 
 1. 書き込み可能なフォルダーに ZIP 全体を展開し、**`MOSS Image Quantizer.exe`** を開きます。ブラウザーに量子化画面が開き、環境診断が始まります。画面が開かない場合は `Launch.cmd` を実行し、表示された URL を開いてください。
 2. **入力モデル → 参照** で [MOSS-Image の Base・SFT の BF16 ファイル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) または互換マージモデルを選びます。ファイルは今の場所に置いたままで構いません。`models` に置くと選択候補にも表示されます。
@@ -112,6 +112,8 @@ Set-Location MOSS-Image-Quantizer
 2. **量子化形式** を選びます。複数選択の場合はキャリブレーションと共通の変換を再利用します。**プリセット** には形式、Balanced の保護層設定、キャリブレーション条件を保存します。適用しても入力と保存先は変わりません。
 3. **保存先** を指定します。フォルダー選択、パス入力、履歴、既定の保存先、入力と同じ場所から選べます。保存名は自動で付きます。先頭部分を MyModel にした場合、INT8 HQ は MyModel-hq.safetensors になります。既存ファイルには上書きしません。
 4. **出力の確認** でファイル名と容量を確認し、**変換開始** を押します。複数の処理をキューに追加できます。進捗は全体と現在の工程に分けて表示します。
+
+**保存中の表示（Windows 版 v1.0.1）**　下のバーは、いま保存しているファイルの進み具合です。**書き込み済み**の容量と**転送速度**を表示し、直近の速度からそのファイルの残り時間を見積もります。書き込みが進んでいない間は残り時間が「—」になります。保存の最終処理が終わり、**完了**と表示されるまでお待ちください。[USB での変換時間](README.md#usb-から起動して-gpu-で変換した結果)もご覧ください。
 
 **実行履歴 → 設定を再利用** では現在の入力ファイルと保存名の先頭部分を維持します。保存先は履歴から復元されるため、開始前に確認してください。
 

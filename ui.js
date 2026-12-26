@@ -4,6 +4,7 @@ const el=(tag,text='',cls='')=>Object.assign(document.createElement(tag),{textCo
 const put=(id,text)=>$(id).textContent=text
 const tr=s=>s.split('|')[$('lang').value==='ja'?0:1]??s
 const fmt=n=>n.toLocaleString($('lang').value==='ja'?'ja-JP':'en-US',{maximumFractionDigits:2})
+const byteText=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?fmt(b/1e6)+' MB':b>=1e3?fmt(b/1e3)+' kB':Math.floor(b)+' B'
 const timeText=s=>s==null?'—':(s>=3600?Math.floor(s/3600)+':':'')+[Math.floor(s/60)%60,Math.floor(s)%60].map(x=>String(x).padStart(2,'0')).join(':')
 const base=p=>p.replaceAll('/','\\').split('\\').pop()
 let disconnected=false,closing=false
@@ -323,12 +324,17 @@ function drawProgress(s){
   return
  }
  put('pct',s.percent+'%');$('overall').value=s.percent
- const calibrating=stage==='cal',unknown=!i||stage==='wait'
- const current=calibrating?s.step:i,limit=calibrating?s.steps:n
+ const calibrating=stage==='cal',save=stage==='save'&&s.save,unknown=!save&&(!i||stage==='wait')
+ const current=save?save.written:calibrating?s.step:i,limit=save?save.total:calibrating?s.steps:n
  $('step').max=limit
  if(unknown)$('step').removeAttribute('value')
  else $('step').value=current
  put('phase',caption);put('units',unknown?'':current+' / '+limit+(calibrating?tr(' ステップ| steps'):stage==='quant'?tr(' 層| layers'):''))
+ if(save){
+  const finalizing=current>=limit
+  put('phase',(finalizing?tr('保存の最終処理中|Finalizing'):caption)+(n>1?' · '+(i+1)+' / '+n:''))
+  put('units',finalizing?'':Math.floor(current/limit*100)+'%')
+ }
  const captionFor=names
  let sub=detail
  if(calibrating){
@@ -339,7 +345,14 @@ function drawProgress(s){
  else sub=captionFor(detail)
  put('detail',sub)
  const stats=$('liveStats')
- stats.replaceChildren(metric(tr('経過時間|Elapsed'),timeText(s.elapsed)),metric(tr('全体の残り時間（目安）|Est. time left'),timeText(s.remaining)))
+ stats.replaceChildren()
+ if(save){
+  stats.append(metric(tr('書き込み済み|Written'),byteText(current)+' / '+byteText(limit)),
+   metric(tr('転送速度|Write speed'),save.speed==null?tr('計測中|Measuring'):byteText(save.speed)+'/s'),
+   metric(tr('このファイルの残り時間（目安）|File ETA'),timeText(save.eta)))
+ }
+ stats.append(metric(tr('経過時間|Elapsed'),timeText(s.elapsed)))
+ if(!save)stats.append(metric(tr('全体の残り時間（目安）|Est. time left'),timeText(s.remaining)))
  if(s.rate&&calibrating)stats.append(metric(tr('校正速度|Calibration speed'),s.rate>=1?s.rate.toFixed(2)+' it/s':(1/s.rate).toFixed(2)+' s/it'),metric(tr('このプロンプトの残り時間|Current prompt ETA'),timeText(Math.round((s.steps-s.step)/s.rate))))
  $('log').replaceChildren(...s.log.map(([t,k,m])=>el('div',timeText(t)+'   '+tr(phases[k]||k)+' '+captionFor(m))))
  if(s.cancelling)put('detail',tr('現在の処理の区切りで中止します。|Stopping at the next safe point.'))

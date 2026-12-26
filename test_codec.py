@@ -35,8 +35,34 @@ class Test(unittest.TestCase):
         w=t.randn(24,512)
         q1,s1=gptq(w,x,{},128)
         q2,s2=gptq(w,x,{},512)
-        self.assertLess(float((q1!=q2).float().mean()),0.001)
-        self.assertLess(float(((q1*s1-w)@rotate(x).T).norm()),float(((w.div(s1).round()*s1-w)@rotate(x).T).norm()))
+        # A batched update and successive rank-one updates can straddle a half
+        # integer in float32. One changed rounding decision feeds later columns.
+        self.assertTrue(t.equal(s1,s2))
+        self.assertTrue(t.equal(q1[:,:128],q2[:,:128]))
+        inputs=rotate(x).T
+        naive=((w.div(s1).round()*s1-w)@inputs).norm()
+        for q,scale in ((q1,s1),(q2,s2)):
+            self.assertLess(float(((q*scale-w)@inputs).norm()),float(naive))
+
+    @unittest.skipUnless(t,'Needs PyTorch, safetensors and comfy-kitchen')
+    def test_gptq_tile_boundaries(self):
+        # Independent correlated pairs, both within a tile and across every
+        # 128-column boundary. The first 0.4 rounds to 0 and shifts its partner
+        # to about 0.59, safely above 0.5. Without feedback both round to 0.
+        x=t.eye(512)
+        w=t.zeros(2,512)
+        w[:,0]=t.tensor([127.,-254.])
+        expected=w.sign().to(t.int8)*127
+        for j in (63,127,255,383):
+            x[:,j+1].add_(x[:,j],alpha=0.75)
+            w[:,j:j+2]=t.tensor([[0.4],[-0.8]])
+            expected[:,j+1]=t.tensor([1,-1])
+        rows=rotate(x)  # ConvRot is its own inverse.
+        for block in (128,512):
+            with self.subTest(block=block):
+                q,scale=gptq(w,rows,{},block)
+                self.assertTrue(t.equal(scale,t.tensor([[1.],[2.]])))
+                self.assertTrue(t.equal(q,expected))
 
     @unittest.skipUnless(t,'Needs PyTorch, safetensors and comfy-kitchen')
     def test_formats(self):

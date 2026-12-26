@@ -82,6 +82,7 @@ textarea{resize:vertical;font-size:14px;line-height:1.55}
 #device h3{font-size:14px}#device svg{color:var(--accent)}#gpuStats .metric{margin:12px 0 6px}.track{height:5px}#gpuStats .track:last-child>div{background:var(--good)}
 #progressPanel{border-color:color-mix(in srgb,var(--primary) 55%,var(--line))}
 #progressPanel .metric{margin-top:16px}#phase{color:var(--text)}#pct{font-size:20px;color:var(--accent)}#units{white-space:nowrap}
+#liveStats .metric{flex-wrap:wrap;row-gap:3px}#liveStats b,#units{font-variant-numeric:tabular-nums}
 progress{display:block;margin:7px 0;width:100%;appearance:none;border:0;background:var(--track);height:9px;border-radius:6px;overflow:hidden;accent-color:var(--primary)}
 progress::-webkit-progress-bar{background:var(--track)}progress::-webkit-progress-value{background:var(--primary);transition:width .3s ease;border-radius:6px}
 #step::-webkit-progress-value{background:var(--good)}

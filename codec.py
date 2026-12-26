@@ -7,6 +7,7 @@ from safetensors import safe_open
 from safetensors.torch import save_file
 from layouts import mode_for
 from proof import recipe,sha256
+from tracking import write_count
 from baseline import inspect
 
 def rotate(w):
@@ -122,7 +123,9 @@ def export(c,outputs,calibration,protect,progress,device='cuda',created=None,sou
             progress('quant',j,168,name)
         source_id=source_hash() if callable(source_hash) else source_hash or sha256(src)
         for pos,(mode,path) in enumerate(outputs.items()):
-            progress('save',pos,len(outputs),path.name)
+            # Capture before notifying the parent, even if the worker holds the GIL during save_file.
+            size=sum(v.numel()*v.element_size() for v in stores[mode].values())
+            progress('save',pos,len(outputs),dict(name=path.name,size=size,start=write_count(os.getpid())))
             tmp=path.with_name('.moss-'+uuid.uuid4().hex+'.safetensors')
             try:
                 meta={'preset':mode,'source':Path(src).name,'counts':json.dumps(counts[mode]),'algorithm':'MOSS Quantizer 0.2',

@@ -10,14 +10,14 @@ Convert a **10.16 GB MOSS-Image BF16** checkpoint to **5.41 GB with INT8 HQ** or
 
 ## MOSS Image Quantizer Portable
 
-| Windows x64 · v1.0.0 | ZIP download | Extracted | Supported formats |
+| Windows x64 · v1.0.1 | ZIP download | Extracted | Supported formats |
 |---|---:|---:|---|
-| **[NVIDIA Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | All six, including INT8 HQ and Balanced |
-| **[CPU Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | Standard INT8 and FP8 |
+| **[NVIDIA Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | All six, including INT8 HQ and Balanced |
+| **[CPU Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | Standard INT8 and FP8 |
 
-[Release notes and SHA-256 files](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0) · [Source ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Build instructions](portable/BUILD.md)
+[Release notes and SHA-256 files](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.1) · [Source ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Build instructions](portable/BUILD.md)
 
-Choose **one** ZIP. The `app` folder is about 2.62 MB, including 2.34 MB of built-in prompt data. Most of the package is Python, PyTorch and supporting libraries. Model weights are separate. Sizes use decimal MB and GB.
+Choose **one** ZIP. The `app` folder is about 2.63 MB, including 2.34 MB of built-in prompt data. Most of the package is Python, PyTorch and supporting libraries. Model weights are separate. Sizes use decimal MB and GB.
 
 ## Getting started
 
@@ -25,6 +25,8 @@ Choose **one** ZIP. The `app` folder is about 2.62 MB, including 2.34 MB of buil
 2. Under **Input model → Browse**, select a [MOSS-Image Base or SFT BF16 checkpoint](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) or a compatible merge. The file can stay where it is. Files in `models` also appear as suggestions.
 3. Select a format and check **Destination**. The default is `output` beside the launcher. The app remembers an existing folder as soon as you choose it or confirm its path. If it is missing next time, the app returns to `output`.
 4. Check the file name and free space under **Output summary**, then select **Convert**. The app keeps the original and refuses to overwrite an existing file.
+
+**Saving in v1.0.1.** The lower progress bar tracks the current file. Check the amount written, write speed and estimated time left below the file name. Wait for **Complete** before disconnecting the drive.
 
 ![NVIDIA Portable with a Base model, INT8 HQ and the default output folder](docs/ui/portable-en.png)
 
@@ -79,7 +81,19 @@ Each column represents one block. This Balanced export retains 12 attention outp
 
 ## Benchmarks
 
-These earlier image tests compare quantization formats. For v1.0.0 we verified launch and path recovery on a USB drive with CUDA disabled. GPU conversion in the packaged build remains untested.
+### GPU conversion from a USB drive
+
+We downloaded the [v1.0.0 NVIDIA ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0), checked its SHA-256 and ran the EXE from an NTFS USB drive. The bundled Python and built-in prompts converted **official Base BF16 (10.16 GB) to INT8 HQ (5.41 GB)** without ComfyUI, ctq or a separate text encoder. We read back all 715 tensors and verified INT8, ConvRot-256 and scales for all 168 quantized projections.
+
+| One run on an RTX 5060 Ti (16 GB) | Elapsed |
+|---|---:|
+| Job start to first save, including loading, calibration and quantization | 1 min 28 s |
+| Saving to USB and recording the result | 9 min |
+| **Total** | **10 min 28 s** |
+
+The input was on an internal drive. Calibration used four built-in prompts at 512 × 512, 12 steps each and 64 sampled rows. USB write speed accounted for most of the time in this run. You can run the app from USB and choose an internal SSD for output. We also checked drive-letter recovery on the same USB volume.
+
+### Image sampling and fidelity
 
 These development tests compare images generated with BF16, [convert_to_quant](https://github.com/silveroxides/convert_to_quant) (ctq) INT8 and INT8 HQ. **The times are for image sampling.** The app itself exports models and does not generate images. The ctq column refers to a separately converted checkpoint, distinct from this app’s standard INT8 option.
 
@@ -149,14 +163,14 @@ In the **Base** row, compare the shape of the spout and the knob on the lid acro
 
 ### MOSS Image Quantizer Portable の使い方
 
-| Windows x64 向け v1.0.0 | ZIP 容量 | 展開後 | 使える形式 |
+| Windows x64 向け v1.0.1 | ZIP 容量 | 展開後 | 使える形式 |
 |---|---:|---:|---|
-| **[NVIDIA 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | INT8 HQ、Balanced を含む全6形式 |
-| **[CPU 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | 通常の INT8 と FP8 |
+| **[NVIDIA 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | INT8 HQ、Balanced を含む全6形式 |
+| **[CPU 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | 通常の INT8 と FP8 |
 
-[リリースノートと SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0) · [ソース版 ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [ポータブル版の作成方法](portable/BUILD.md)
+[リリースノートと SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.1) · [ソース版 ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [ポータブル版の作成方法](portable/BUILD.md)
 
-ダウンロードは**どちらか1つ**で十分です。アプリ本体の `app` フォルダーは、標準プロンプトのデータ約 2.34 MB を含めて約 2.62 MB です。パッケージの大部分は同梱の Python や PyTorch などが占めています。モデルは別途ご用意ください。表の容量は十進表記です。
+ダウンロードは**どちらか1つ**で十分です。アプリ本体の `app` フォルダーは、標準プロンプトのデータ約 2.34 MB を含めて約 2.63 MB です。パッケージの大部分は同梱の Python や PyTorch などが占めています。モデルは別途ご用意ください。表の容量は十進表記です。
 
 ### 初めて使うとき
 
@@ -164,6 +178,8 @@ In the **Base** row, compare the shape of the spout and the knob on the lid acro
 2. **入力モデル → 参照** で [MOSS-Image の Base・SFT の BF16 ファイル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) または互換マージモデルを選びます。ファイルは今の場所に置いたままで構いません。`models` に置くと選択候補にも表示されます。
 3. **量子化形式** を選び、**保存先** を確認します。初期設定は起動ファイルの隣の `output` です。別のフォルダーを選ぶか、既存のフォルダーのパスを入力して確定すると、その場で記憶します。次回起動時に見つからなければ `output` に戻ります。
 4. 右側の **出力の確認** でファイル名と空き容量を確かめて、**変換開始** を押します。元のモデルは残り、同名ファイルも上書きしません。
+
+**v1.0.1 の保存画面**　下のバーで、いま保存しているファイルの進み具合が分かります。ファイル名の下には、書き込み済みの容量、転送速度、残り時間の目安が表示されます。ドライブを取り外す前に「完了」の表示を確認してください。
 
 ![NVIDIA ポータブル版で Base を選び、INT8 HQ の出力容量と保存先を確認する画面](docs/ui/portable-ja.png)
 
@@ -218,7 +234,19 @@ RTX 5060 Ti で公式 Base・SFT を検証し、256 × 256（1文、3ステッ�
 
 ### ベンチマーク
 
-下の表は開発時に量子化方式を比較した結果です。ポータブル版 v1.0.0 では GPU を無効にして USB からの起動とパスの復元を確認しました。今回の配布パッケージでの GPU 変換は未検証です。
+#### USB から起動して GPU で変換した結果
+
+[v1.0.0 の NVIDIA 版](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0)をダウンロードし、SHA-256 を照合してから USB ドライブ（NTFS）に展開しました。USB 上の EXE を起動し、同梱の Python と標準プロンプトだけで、**公式 Base の BF16（10.16 GB）を INT8 HQ（5.41 GB）に変換**できました。ComfyUI、ctq、外部のテキストエンコーダーは使っていません。保存後は全 715 テンソルを読み戻し、量子化した 168 か所すべてで INT8、ConvRot-256、スケールを確認しました。
+
+| RTX 5060 Ti（16 GB）での実測 1 回 | 所要時間 |
+|---|---:|
+| 変換開始から保存開始まで（読み込み・キャリブレーション・量子化など） | 1 分 28 秒 |
+| USB への保存と結果の記録 | 9 分 |
+| **合計** | **10 分 28 秒** |
+
+入力は PC 本体のドライブに置き、標準の 4 文を各 512 × 512、12 ステップ、抽出 64 行で処理しました。今回は USB への書き込みが所要時間の大半を占めました。アプリは USB から起動したまま、保存先に内蔵 SSD を選ぶこともできます。同じ USB のドライブ文字を変えた場合のパス復元も確認済みです。
+
+#### 画像生成の速さと元画像への近さ
 
 **表の秒数は画像生成時のサンプリング時間です。** このツールの機能はモデルの変換と分析です。比較画像は開発時に ComfyUI で生成しました。比較用の ctq INT8 は [convert_to_quant](https://github.com/silveroxides/convert_to_quant) で別途作成しており、画面で選べる通常の INT8 とは区別しています。
 
