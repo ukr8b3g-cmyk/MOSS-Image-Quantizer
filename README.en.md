@@ -4,9 +4,41 @@
 
 Convert MOSS-Image BF16 checkpoints on Windows, including compatible merges. With the built-in prompts, all six formats work without ComfyUI, ctq or a separate Qwen download.
 
-[Download ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Formats and sizes](#formats-and-output) · [Balanced layer protection](#balanced-layer-protection) · [Connection recovery](#if-the-connection-drops)
+[Source setup](#getting-started) · [Formats](#formats-and-output) · [Balanced](#balanced-layer-protection) · [Connection recovery](#if-the-connection-drops)
+
+## MOSS Image Quantizer Portable
+
+| Windows x64 · v1.0.0 | ZIP download | Extracted | Supported formats |
+|---|---:|---:|---|
+| **[NVIDIA Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | All six, including INT8 HQ and Balanced |
+| **[CPU Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | Standard INT8 and FP8 |
+
+[Release notes and SHA-256 files](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0) · [Source ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Build instructions](portable/BUILD.md)
+
+Choose **one** ZIP. The `app` folder is about 2.62 MB, including 2.34 MB of built-in prompt data. Most of the package is Python, PyTorch and supporting libraries. Model weights are separate. Sizes use decimal MB and GB.
+
+1. Extract the entire ZIP to a short, writable path. Open **`MOSS Image Quantizer.exe`**. Choose **English** in the top right. The app checks its environment in the background. If the browser stays closed, run `Launch.cmd` and open the local URL it prints.
+2. Under **Input model → Browse**, select a [MOSS-Image Base or SFT BF16 checkpoint](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) or a compatible merge. The file can stay where it is. Files in `models` also appear as suggestions.
+3. Select a format and check **Destination**. The default is `output` beside the launcher. The app remembers an existing folder as soon as you choose it or confirm its path. If it is missing next time, the app returns to `output`.
+4. Check the file name and free space under **Output summary**, then select **Convert**. The app keeps the original and refuses to overwrite an existing file.
+
+![NVIDIA Portable with a Base model, INT8 HQ and the default output folder](docs/ui/portable-en.png)
+
+*Example screen using sample paths, storage and GPU readings. See [benchmarks](README.md#benchmarks) for measured results.*
+
+**Moving the app.** Quit with the power button and move the whole folder. Paths inside the package follow it. Other folders on the same USB volume also follow a drive-letter change. If an external input is missing, select it again. Use NTFS or exFAT for large checkpoints.
+
+**Hardware.** For the four calibration formats, we recommend a BF16-capable NVIDIA GPU with 16 GB VRAM, a CUDA 13.0 compatible driver and 32 GB system RAM. Default calibration checks for at least 11,500 MiB of free VRAM. Allow 4.14–5.81 GB per output in addition to the input and application.
+
+Keep `data`, `models` and `output` when upgrading.
+
+On the same PC, a successful bundled library check is reused for up to 24 hours if the monitored files are unchanged. **Check and save again** runs a fresh check. Devices and built-in prompt data are checked on each launch.
+
+For custom prompts only, open Environment and select **Scan again** or **Choose manually** to select an external ComfyUI installation with its own Python. This leaves the portable runtime unchanged.
 
 ## Getting started
+
+The following instructions apply to the source edition.
 
 Extract the ZIP to a writable folder. You need Windows, Python 3.10 or later and a browser.
 
@@ -45,7 +77,7 @@ If the app has stopped, run `Launch.cmd` and use the newly opened tab. Confirm t
 
 ### All formats without ComfyUI
 
-Choose an existing Python that meets the requirements below or run `Setup-Standalone.cmd` before launching. The optional setup needs the Windows Python launcher (`py`) and an NVIDIA driver compatible with CUDA 13.0. Confirm with **Y** to download several GB into a new project-local `.venv`. Setup installs CUDA 13.0 PyTorch, comfy-kitchen 0.2.40 or later, safetensors, NumPy and their dependencies. An existing folder is left untouched. Select `.venv\Scripts\python.exe` as the worker.
+Choose an existing Python that meets the requirements below or run `Setup-Standalone.cmd` before launching. The optional setup needs the Windows Python launcher (`py`) and an NVIDIA driver compatible with CUDA 13.0. Confirm with **Y** to download several GB into a new project-local `.venv`. Setup installs CUDA 13.0 PyTorch, comfy-kitchen 0.2.40 or later, safetensors, NumPy, packaging and their dependencies. An existing folder is left untouched. Select `.venv\Scripts\python.exe` as the worker.
 
 `assets/calibration.safetensors` (2.34 MB) contains Qwen3.5-9B INT8 ConvRot embeddings of the four built-in prompts and an empty string. It contains no model weights. The worker measures activations on each input checkpoint. If a preset contains custom text, select **Calibration and advanced settings → Restore four built-in prompts**.
 
@@ -68,9 +100,9 @@ Use **No ComfyUI (built-in prompts)** with a Python environment containing the p
 | Task | What you need |
 |---|---|
 | Launch, history and model analysis | Windows, Python 3.10+ and a browser |
-| FP8 export | PyTorch with E4M3FN support and safetensors. CPU supported |
-| Standard INT8 export | PyTorch, safetensors and comfy-kitchen with row-wise INT8 and ConvRot. CPU supported |
-| INT8 HQ and Quality | NVIDIA GPU, CUDA PyTorch with BF16 and RMSNorm, safetensors, NumPy and comfy-kitchen with ConvRot, RMS AdaLN and split-half RoPE |
+| FP8 export | PyTorch with E4M3FN support, NumPy and safetensors. CPU supported |
+| Standard INT8 export | PyTorch, safetensors, NumPy, packaging and comfy-kitchen with row-wise INT8 and ConvRot. CPU supported |
+| INT8 HQ and Quality | NVIDIA GPU, CUDA PyTorch with BF16 and RMSNorm, safetensors, NumPy, packaging and comfy-kitchen with ConvRot, RMS AdaLN and split-half RoPE |
 | Balanced and Compact | HQ requirements plus W6A8 support in comfy-kitchen. Compact also requires W4A8 |
 | Custom calibration prompts | Also requires MOSS-capable ComfyUI with the selected formats, Pillow and [Qwen3.5-9B](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders) |
 
@@ -78,7 +110,7 @@ Tested locally on Windows with an RTX 5060 Ti 16 GB, ComfyUI 0.50.0 and Portable
 
 An existing ComfyUI or Forge server can stay running. The app uses a separate local process. The device setting accepts automatic selection, a specific NVIDIA GPU or CPU. Automatic selection favors total VRAM. Jobs wait for the selected card to be idle. The free-memory estimate starts at 2,200 MiB for simple export and 11,500 MiB for calibration, with adjustments for resolution and calibration rows. The app cannot reserve a GPU exclusively.
 
-Optional startup overrides are `MOSS_APP_PYTHON`, `MOSS_COMFY`, `MOSS_PYTHON` and `MOSS_GPU`. They take precedence over saved values at launch.
+Source edition startup overrides are `MOSS_APP_PYTHON`, `MOSS_COMFY`, `MOSS_PYTHON` and `MOSS_GPU`. They take precedence over saved values at launch.
 
 ## Formats and output
 
@@ -116,6 +148,6 @@ Manual selection skips sensitivity testing. All three settings still require GPT
 
 ## Records and testing
 
-Settings, recent paths and presets are in `preferences.json`. Each folder in `runs` contains local job records such as settings, logs, conversion results and layer maps. These can contain private paths and prompts.
+Portable stores preferences and presets in `data/settings.json` and job records in `data/history`. The source edition uses `preferences.json` and `runs`. These files can contain private paths and prompts.
 
 Run `python -B -m unittest discover` without personal models or run history. Numerical tests are skipped if their packages are unavailable. If the temporary directory does not support hard links, only the hard-link test is skipped. The same-path check always runs. With Playwright and Chromium installed, run `node ui_test.cjs`. Do not distribute private model folders, outputs, history, settings, shortcuts or environments.

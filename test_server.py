@@ -2,6 +2,7 @@
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 from test_support import config_at,diagnosis,result,CARD
 from jobs import write_json
 from baseline import header

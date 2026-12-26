@@ -89,9 +89,23 @@ function selectList(id,items,def,fn){
  sel.hidden=!items.length
  sel.onchange=()=>{if(sel.value)fn(sel.value);sel.value=''}
 }
+let destinationSave=Promise.resolve()
+function rememberDestination(){
+ const dest=read().dest
+ if(!dest)return
+ destinationSave=destinationSave.then(async()=>{
+  const folders=await api('destination',{dest})
+  if(folders){state.destinations=folders;recent()}
+ }).catch(alertUser)
+}
+function setDestination(path){
+ $('dest').value=path
+ rememberDestination()
+ refresh()
+}
 function recent(){
  selectList('recent',[...new Set([...state.recent,...state.models])],'履歴と検出モデル|Recent and detected',chooseSource)
- selectList('recentDests',state.destinations,'最近の保存先|Recent folders',p=>{$('dest').value=p;refresh()})
+ selectList('recentDests',state.destinations,'最近の保存先|Recent folders',setDestination)
 }
 async function pick(key,name=''){
  const v=await api('pick',{key,path:$(key).value||$('source').value,name})
@@ -99,6 +113,7 @@ async function pick(key,name=''){
 }
 async function usePath(k,path){
  if(k==='source')chooseSource(path)
+ else if(k==='dest')setDestination(path)
  else if(k==='analysisPath')await analyzeFile(path)
  else{$(k).value=path;refresh()}
 }
@@ -141,9 +156,13 @@ function setupFields(){
   const l=el('label'),ta=el('textarea');l.htmlFor=k;l.dataset.t='プロンプト（1行に1件）|Prompts (one per line)';ta.id=k;ta.rows=5;$(k+'Text').append(l,ta)
  }
  $('resetCal').onclick=()=>{$('cal').value=state.standardPrompts.join('\n');refresh()}
- const home=btn('',()=>{$('dest').value=state.defaultDest;refresh()},'plain')
+ $('dest').onchange=rememberDestination
+ const home=btn('',()=>setDestination(state.defaultDest),'plain')
  home.dataset.t='既定の保存先|Default folder'
- const same=btn('',()=>{$('dest').value=read().source.split('\\').slice(0,-1).join('\\');refresh()},'plain')
+ const same=btn('',()=>{
+  const source=read().source
+  if(source.includes('\\'))setDestination(source.slice(0,source.lastIndexOf('\\')+1))
+ },'plain')
  same.dataset.t='入力と同じ場所|Source folder'
  const sel=el('select','','mini');sel.id='recentDests';sel.dataset.label='保存先の履歴|Recent folders'
  $('destHints').append(home,same,sel)
@@ -251,7 +270,13 @@ function goLabel(){
 }
 
 function drawGpu(g){
- if(!g&&state.environment.gpu==='cpu'){put('gpuName','CPU');put('gpuStats',tr('FP8・INT8 の変換保存|FP8 and INT8 export'));return}
+ const cpu=state.environment.gpu==='cpu'
+ const automatic=state.environment.gpu==='auto'&&state.diagnosis?.python&&!state.diagnosis.cuda
+ if(!g&&(cpu||automatic)){
+  put('gpuName','CPU')
+  put('gpuStats',tr(cpu?'FP8・INT8 の変換保存|FP8 and INT8 export':'CUDA を利用できないため、FP8・INT8 は CPU で保存できます。|CUDA unavailable. CPU export supports FP8 and INT8.'))
+  return
+ }
  if(!g){put('gpuName','GPU');put('gpuStats',tr('情報を取得中、または利用不可|Waiting for GPU information'));return}
  put('gpuName',g.name)
  const bar=p=>{const track=el('div','','track'),fill=el('div');fill.style.width=Math.min(100,p)+'%';track.append(fill);return track}
@@ -339,6 +364,7 @@ async function poll(){
  finally{if(!closing&&version===statusVersion)timer=setTimeout(poll,disconnected?4000:last.active?750:!last.gpu?650:4000)}
 }
 async function start(){
+ await destinationSave
  if(!plans||pending||disconnected)return
  const c=read()
  pending=true;$('go').disabled=true
@@ -475,6 +501,10 @@ async function setup(){
  $('retry').onclick=()=>state?poll():location.reload()
  for(const x of all('#connection [data-t]'))x.textContent=tr(x.dataset.t)
  state=await api('init')
+ if(state.portable){
+  document.title+=' Portable · '+state.portable
+  document.querySelector('.brand h1').append(el('small','Portable · '+state.portable))
+ }
  keepOpen()
  theme=state.config.theme==='light'?'light':'dark'
  $('lang').value=state.config.lang
@@ -509,7 +539,7 @@ async function setup(){
  $('record').onclick=guard(()=>api('open',{path:last.folder}))
  $('openSaved').onclick=guard(()=>api('open',{path:last.event[3]}))
  $('ongoing').onclick=()=>{goPage('convert');$('progressPanel').scrollIntoView({block:'start'})}
- $('quit').onclick=guard(async()=>{await api('quit');closing=true;clearTimeout(timer);document.body.textContent=tr('終了しました。このタブを閉じてください。|You can close this tab now.')})
+ $('quit').onclick=guard(async()=>{await destinationSave;await api('quit');closing=true;clearTimeout(timer);document.body.textContent=tr('終了しました。このタブを閉じてください。|You can close this tab now.')})
  $('presetBtn').onclick=()=>{$('presets').showModal();$('presetName').focus()}
  $('closePreset').onclick=()=>$('presets').close()
  $('savePreset').onclick=guard(savePreset)

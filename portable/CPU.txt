@@ -1,0 +1,2 @@
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.9.1%2Bcpu-cp313-cp313-win_amd64.whl#sha256=404a7ab2fffaf2ca069e662f331eb46313692b2f1630df2720094284f390ccef
+comfy-kitchen==0.2.45

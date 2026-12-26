@@ -1,0 +1,25 @@
+MOSS Image Quantizer Portable — third-party components
+
+This Windows distribution uses the original Python and wheel license notices
+in runtime/LICENSE.txt and runtime/Lib/site-packages/*.dist-info/. See the
+individual LICENSE, COPYING, NOTICE and licenses directories for the terms
+that apply to each component. Additional third-party notices are included
+with PyTorch and NumPy.
+
+The Microsoft Visual C++ runtime files are included for use with this
+application. They remain subject to the applicable Microsoft terms.
+https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
+
+The NVIDIA edition includes NVIDIA libraries supplied with PyTorch for use
+with this application. NVIDIA retains its rights in these components.
+Use is subject to the applicable NVIDIA license agreements and restrictions.
+No separate right to extract, reverse engineer or redistribute the NVIDIA
+components is granted here.
+https://docs.nvidia.com/cuda/archive/13.0.0/eula/index.html
+https://docs.nvidia.com/deeplearning/cudnn/backend/latest/reference/eula.html
+
+This package does not include a MOSS-Image diffusion checkpoint or a Qwen
+text encoder. Check the terms of any model you select before sharing outputs.
+
+各ライブラリのライセンスと著作権表示は同梱ファイルをご覧ください。
+Microsoft および NVIDIA のコンポーネントには各社の利用条件が適用されます。

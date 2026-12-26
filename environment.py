@@ -8,6 +8,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from settings import ROOT,MODELS
+from portable_paths import EDITION, PYTHON, DATA
 from devices import discover as gpu_list,execution,needs_cal,MIN_ADVANCED_MIB
 
 def clean(value):
@@ -114,8 +115,16 @@ def find_ctq(py=''):
         locations.append(Path.home()/folder/'Scripts/ctq.exe')
     return next((str(p) for p in locations if p and Path(p).exists()),'')
 
-def initial(saved=None):
+def initial(saved=None, *, scan=False):
     prev=dict(saved or {})
+    if EDITION:
+        comfy=clean(prev.get('comfy'))
+        py=clean(prev.get('python'))
+        if not comfy or not is_comfy_root(Path(comfy)) or not py or not Path(py).is_file():
+            comfy,py='',str(PYTHON)
+        gpu='cpu' if EDITION=='CPU' else prev.get('gpu') or 'auto'
+        opts=candidates() if scan else []
+        return dict(comfy=comfy,python=py,ctq='',gpu=gpu),opts
     specified=clean(os.environ.get('MOSS_COMFY') or prev.get('comfy'))
     path=normalize_comfy(local_path(specified)) if specified else None
     choices=candidates([path] if path else [])
@@ -134,7 +143,7 @@ def model_candidates(root='',extra=''):
     bases=[MODELS]
     if extra:bases.insert(0,local_path(extra))
     if root:bases.append(local_path(root)/'models')
-    bases.extend(lib/'Models' for lib in libraries())
+    if not EDITION:bases.extend(lib/'Models' for lib in libraries())
     buckets={'source':[],'te':[],'vae':[]}
     for base in unique(bases):
         if not base.is_dir():continue
@@ -187,6 +196,10 @@ def package_for_ctq(path,worker_py):
 def validated(values):
     cfg={k:clean(values.get(k)) for k in ('comfy','python','ctq','gpu')}
     cfg['gpu']=cfg['gpu'] or 'auto'
+    if EDITION:
+        if not cfg['comfy']:cfg['python']=str(PYTHON)
+        if EDITION=='CPU':cfg['gpu']='cpu'
+        cfg['ctq']=''
     if cfg['comfy']:
         p=normalize_comfy(local_path(cfg['comfy']))
         if not p.is_absolute():raise ValueError('ComfyUI folder / ComfyUI の場所をフルパスで指定してください')
@@ -212,7 +225,7 @@ def version(root):
 def probe(python,mode,package=''):
     args=[str(python),'-B','-s',str(ROOT/'probe_runtime.py'),mode,str(package)]
     try:
-        proc=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=75,cwd=ROOT,
+        proc=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=180 if EDITION else 75,cwd=ROOT,
             env={**os.environ,'PYTHONUTF8':'1','CUDA_VISIBLE_DEVICES':'','PYTHONDONTWRITEBYTECODE':'1'},
             encoding='utf8',errors='replace',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         for line in reversed(proc.stdout.splitlines()):
@@ -220,24 +233,61 @@ def probe(python,mode,package=''):
         return {'error':proc.stdout[-500:] or 'Python probe failed'}
     except (OSError,subprocess.SubprocessError,ValueError) as exc:return {'error':str(exc)}
 
-def diagnose(values):
+def bundled_probe(reuse):
+    # Cache only successful package imports. Device state and prompt data are checked live.
+    import hashlib
+    import time
+    from jobs import read_json,write_json
+    cache=DATA/'runtime-check.json'
+    site=PYTHON.parent/'Lib/site-packages'
+    files=[PYTHON, ROOT/'probe_runtime.py', PYTHON.parent/'python313._pth',
+           site/'torch/version.py',site/'torch/lib/torch_cpu.dll',site/'numpy/__init__.py',
+           site/'packaging/__init__.py',site/'comfy_kitchen/__init__.py',
+           site/'safetensors/_safetensors_rust.pyd']
+    if EDITION=='NVIDIA':files.append(site/'torch/lib/torch_cuda.dll')
+    try:
+        key=hashlib.sha256((EDITION+os.environ.get('COMPUTERNAME','')+sys.version).encode())
+        for file in files:
+            stat=file.stat()
+            key.update(f'{stat.st_size}:{stat.st_mtime_ns};'.encode())
+        signature=key.hexdigest()
+    except OSError:
+        return probe(PYTHON,'native')
+    try:
+        if reuse and 0<=time.time()-cache.stat().st_mtime<86400:
+            saved=read_json(cache)
+            if saved['signature']==signature and isinstance(saved['result'],dict):
+                return dict(saved['result'],cached=True)
+        cache.unlink(missing_ok=True)
+    except (OSError,ValueError,TypeError,KeyError):pass
+    result=probe(PYTHON,'native')
+    if result.get('native') and not result.get('error'):
+        try:write_json(cache,dict(signature=signature,result={k:v for k,v in result.items() if k!='base'}))
+        except OSError:pass
+    return result
+
+def diagnose(values, *, reuse=False):
     """Run only for settings the user has chosen. Do not load models or start CUDA."""
     cfg=validated(values)
     root=Path(cfg['comfy'])
     flags=comfy_features(root) if cfg['comfy'] else dict.fromkeys(('moss','int8','w6','w4','fp8'),False)
     ct=package_for_ctq(cfg['ctq'],cfg['python'])
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        worker=pool.submit(probe,cfg['python'],'worker' if cfg['comfy'] else 'native',ct.get('ctq_package','')) if cfg['python'] and Path(cfg['python']).is_file() else None
-        secondary=None
-        if ct and Path(ct['ctq_python']).is_file():
-            if Path(ct['ctq_python'])==Path(cfg['python']):secondary=worker
-            else:secondary=pool.submit(probe,ct['ctq_python'],'ctq',ct['ctq_package'])
-        runtime=worker.result() if worker else {}
-        cpu=secondary.result() if secondary else {}
+    if EDITION and not cfg['comfy']:
+        runtime=bundled_probe(reuse)
+        cpu={}
+    else:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            worker=pool.submit(probe,cfg['python'],'worker' if cfg['comfy'] else 'native',ct.get('ctq_package','')) if cfg['python'] and Path(cfg['python']).is_file() else None
+            secondary=None
+            if ct and Path(ct['ctq_python']).is_file():
+                if Path(ct['ctq_python'])==Path(cfg['python']):secondary=worker
+                else:secondary=pool.submit(probe,ct['ctq_python'],'ctq',ct['ctq_package'])
+            runtime=worker.result() if worker else {}
+            cpu=secondary.result() if secondary else {}
     if ct:ct['ctq_base']=cpu.get('base',ct['ctq_python'])
-    cards=gpu_list()
+    cards=[] if EDITION=='CPU' else gpu_list()
     pdh=False
-    if cards:
+    if cards and cfg['gpu']!='cpu':
         try:
             from guard import Monitor
             check=Monitor()
@@ -255,6 +305,11 @@ def diagnose(values):
         selected=None
         runtime['error']=str(e)
     cuda=bool(basic and runtime.get('cuda') and selected)
+    if cuda and str(versions.get('cuda','')).startswith('13.'):
+        driver=selected.get('driver','').split('.')[0]
+        if driver.isdigit() and int(driver)<580:
+            cuda=False
+            runtime['error']='CUDA 13 requires a newer NVIDIA driver / NVIDIA ドライバーを更新してください'
     low_memory=bool(cuda and selected['total']<MIN_ADVANCED_MIB)
     common=bool(basic and runtime.get('int8') and flags['moss'] and flags['int8'] and runtime.get('images'))
     native=False
@@ -270,7 +325,7 @@ def diagnose(values):
     formats['hq']=formats['quality']=common and cuda and not low_memory
     formats['balanced']=bool(formats['hq'] and runtime.get('low') and (native or flags['w6']))
     formats['compact']=bool(formats['balanced'] and (native or flags['w4']))
-    return dict(config=cfg,features=flags,versions=versions,python=basic,cuda=cuda,low_memory=low_memory,
+    return dict(config=cfg,features=flags,versions=versions,cached=runtime.get('cached',False),python=basic,cuda=cuda,low_memory=low_memory,
                 native=native,compare=bool(not native and formats['hq'] and pdh),minimum=MIN_ADVANCED_MIB,
                 formats=formats,ctq_cpu=bool(ct and cpu.get('ctq')),ctq_cuda=bool(ct and runtime.get('ctq') and cuda),
                 ctq=ct,devices=cards,counters=pdh,errors=[x for x in

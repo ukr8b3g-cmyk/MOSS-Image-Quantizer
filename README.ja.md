@@ -4,9 +4,41 @@
 
 Windows で MOSS-Image の BF16 モデルを小さなファイルに変換します。公式の Base と SFT のほか、互換性のあるマージモデルにも対応します。標準設定なら全6形式で ComfyUI、ctq、Qwen の追加ダウンロードは不要です。
 
-[ZIP をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [形式と容量](#形式) · [Balanced の保護層](#balanced-の保護層) · [接続が切れたとき](#接続が切れたとき)
+[ソース版の導入](#最初の起動) · [形式と容量](#形式) · [Balanced の保護層](#balanced-の保護層) · [接続が切れたとき](#接続が切れたとき)
+
+## MOSS Image Quantizer Portable の使い方
+
+| Windows x64 向け v1.0.0 | ZIP 容量 | 展開後 | 使える形式 |
+|---|---:|---:|---|
+| **[NVIDIA 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | INT8 HQ、Balanced を含む全6形式 |
+| **[CPU 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | 通常の INT8 と FP8 |
+
+[リリースノートと SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0) · [ソース版 ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [ポータブル版の作成方法](portable/BUILD.md)
+
+ダウンロードは**どちらか1つ**で十分です。アプリ本体の `app` フォルダーは、標準プロンプトのデータ約 2.34 MB を含めて約 2.62 MB です。パッケージの大部分は同梱の Python や PyTorch などが占めています。モデルは別途ご用意ください。表の容量は十進表記です。
+
+1. 書き込み可能なフォルダーに ZIP 全体を展開し、**`MOSS Image Quantizer.exe`** を開きます。ブラウザーに量子化画面が開き、環境診断が始まります。画面が開かない場合は `Launch.cmd` を実行し、表示された URL を開いてください。
+2. **入力モデル → 参照** で [MOSS-Image の Base・SFT の BF16 ファイル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) または互換マージモデルを選びます。ファイルは今の場所に置いたままで構いません。`models` に置くと選択候補にも表示されます。
+3. **量子化形式** を選び、**保存先** を確認します。初期設定は起動ファイルの隣の `output` です。別のフォルダーを選ぶか、既存のフォルダーのパスを入力して確定すると、その場で記憶します。次回起動時に見つからなければ `output` に戻ります。
+4. 右側の **出力の確認** でファイル名と空き容量を確かめて、**変換開始** を押します。元のモデルは残り、同名ファイルも上書きしません。
+
+![NVIDIA ポータブル版で Base を選び、INT8 HQ の出力容量と保存先を確認する画面](docs/ui/portable-ja.png)
+
+*画面のパス、空き容量、GPU の数値は説明用の例です。実測値は[ベンチマーク](README.md#ベンチマーク)に掲載しています。*
+
+**USB で持ち運ぶとき**　右上の電源ボタンで終了してから、フォルダーごと移動します。ドライブ文字が変わっても、アプリ内や同じ USB 内のパスは移動先に合わせて復元します。外部の入力ファイルが見つからない場合は、改めて選んでください。大きなモデルを保存する USB には NTFS または exFAT を使います。
+
+**必要スペックの目安**　キャリブレーションを使う4形式には、BF16 対応の NVIDIA GPU（VRAM 16 GB）、CUDA 13.0 対応ドライバー、メインメモリ 32 GB を推奨します。標準設定では最低 11,500 MiB の空き VRAM が必要です。入力とアプリのほかに、出力1本あたり約 4.14～5.81 GB の空き容量を見込んでください。
+
+更新するときは、以前の `data`、`models`、`output` を新しい版に引き継ぎます。
+
+同じ PC で主要ファイルに変更がなければ、同梱ライブラリの診断成功後24時間は結果を再利用します。**再診断して保存** を押すと改めて診断します。デバイスと標準プロンプトの同梱データは起動ごとに確認します。
+
+標準設定ならセットアップは不要です。独自プロンプトを使う場合のみ、歯車から「再検出」または「手動で指定」で外部の ComfyUI とその Python を選びます。ポータブル版の同梱環境は変更しません。
 
 ## 最初の起動
+
+以下はソース版の手順です。
 
 ZIP を書き込み可能なフォルダーに展開します。起動には Windows、Python 3.10 以降、ブラウザーを使います。自分の環境に合う手順を選んでください。
 
@@ -45,7 +77,7 @@ Set-Location MOSS-Image-Quantizer
 
 ### ComfyUI なしで全形式を使う
 
-すでに下表の条件を満たす Python があれば、そのまま指定できます。新規環境では、Windows の Python ランチャー（`py`）と CUDA 13.0 に対応する NVIDIA ドライバーを用意します。起動前に `Setup-Standalone.cmd` を開き、ダウンロード内容を確認して Y を押すと、プロジェクト内に専用の `.venv` を作成し、CUDA 13.0 版 PyTorch、comfy-kitchen 0.2.40 以降、safetensors、NumPy とその依存パッケージをインストールします。数 GB の通信が発生します。既存の `.venv` は変更しません。処理用 Python は `.venv\Scripts\python.exe` です。
+すでに下表の条件を満たす Python があれば、そのまま指定できます。新規環境では、Windows の Python ランチャー（`py`）と CUDA 13.0 に対応する NVIDIA ドライバーを用意します。起動前に `Setup-Standalone.cmd` を開き、ダウンロード内容を確認して Y を押すと、プロジェクト内に専用の `.venv` を作成し、CUDA 13.0 版 PyTorch、comfy-kitchen 0.2.40 以降、safetensors、NumPy、packaging とその依存パッケージをインストールします。数 GB の通信が発生します。既存の `.venv` は変更しません。処理用 Python は `.venv\Scripts\python.exe` です。
 
 `assets/calibration.safetensors`（約2.34 MB）は、標準の4文と空の文を Qwen3.5-9B INT8 ConvRot で処理した結果です。モデルの重みは含みません。各モデルの層入力は変換時に測定します。以前のプリセットに独自の文章が残っていたら、**キャリブレーションと詳細設定 → 標準の4件に戻す** を押します。
 
@@ -68,9 +100,9 @@ Set-Location MOSS-Image-Quantizer
 | 操作 | 必要なもの |
 |---|---|
 | 起動・履歴・モデル分析 | Windows、Python 3.10 以降、ブラウザー |
-| FP8 保存 | E4M3FN 対応 PyTorch、safetensors。CPU 対応 |
-| 通常の INT8 保存 | PyTorch、safetensors、行単位 INT8 と ConvRot に対応した comfy-kitchen。CPU 対応 |
-| INT8 HQ・Quality | NVIDIA GPU、BF16 と RMSNorm 対応の CUDA 版 PyTorch、safetensors、NumPy、ConvRot・RMS AdaLN・split-half RoPE 対応の comfy-kitchen |
+| FP8 保存 | E4M3FN 対応 PyTorch、safetensors、NumPy。CPU 対応 |
+| 通常の INT8 保存 | PyTorch、safetensors、NumPy、packaging、行単位 INT8 と ConvRot に対応した comfy-kitchen。CPU 対応 |
+| INT8 HQ・Quality | NVIDIA GPU、BF16 と RMSNorm 対応の CUDA 版 PyTorch、safetensors、NumPy、packaging、ConvRot・RMS AdaLN・split-half RoPE 対応の comfy-kitchen |
 | Balanced・Compact | HQ の環境に加え、comfy-kitchen の W6A8 対応。Compact では W4A8 対応も必要 |
 | 独自プロンプト | さらに MOSS と選択した形式に対応する ComfyUI、Pillow、[Qwen3.5-9B](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders) |
 
@@ -122,14 +154,14 @@ HQ はキャリブレーション中の序盤・中盤・終盤から各線形�
 ## 実行環境と記録
 
 - GPU は自動選択または個別指定できます。選択した GPU の使用率と空き VRAM を監視します。目安は単純変換で 2,200 MiB、キャリブレーションで 11,500 MiB からです。解像度と抽出行数に応じて増えます。総容量が足りない場合は開始前に通知し、他の処理で空きが足りない場合は待機します。GPU を排他的に確保する機能はありません。
-- 起動用 Python は `MOSS_APP_PYTHON`、処理用 Python は `MOSS_PYTHON`、ComfyUI は `MOSS_COMFY`、GPU は `MOSS_GPU` で指定できます。環境変数は起動時に保存済み設定より優先します。通常は画面からの指定で十分です。
-- 既定の保存先は `output` です。`preferences.json` に設定、履歴候補、プリセットを保存します。`runs` には実行条件、ログ、変換結果、層の構成などを記録します。個人用のパスやプロンプトが含まれるので、公開時は除外してください。
+- ソース版では起動用 Python は `MOSS_APP_PYTHON`、処理用 Python は `MOSS_PYTHON`、ComfyUI は `MOSS_COMFY`、GPU は `MOSS_GPU` で指定できます。環境変数は起動時に保存済み設定より優先します。通常は画面からの指定で十分です。
+- ポータブル版では `data/settings.json` に設定とプリセット、`data/history` に実行履歴を記録します。ソース版では `preferences.json` と `runs` を使います。個人用のパスやプロンプトが含まれるので、公開時は除外してください。
 
 ## テストと配布
 
 `python -B -m unittest discover` は個人のモデルや履歴を使わずに実行できます。PyTorch などがない環境では演算テストをスキップします。一時フォルダーでハードリンクを作成できない場合は、ハードリンクのテストをスキップします。同一パスの誤指定は常に検証します。Playwright と Chromium がある環境では `node ui_test.cjs` でテスト用の画面を確認できます。起動とテストに新しいモデルのダウンロードは不要です。
 
-配布対象はソース、画面、起動ファイル、`assets`、`launcher`、説明書、テストです。`models`、`runs`、`output`、個人設定、ショートカット、仮想環境は含めないでください。
+ソース版の配布対象はソース、画面、起動ファイル、`assets`、`launcher`、`portable`、説明書、テストです。`models`、`runs`、`output`、個人設定、ショートカット、仮想環境は含めないでください。
 
 ## References
 

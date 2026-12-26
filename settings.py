@@ -1,7 +1,7 @@
 import os, re
 from pathlib import Path
-ROOT=Path(__file__).resolve().parent
-MODELS=ROOT/'models'
+from portable_paths import ROOT, HOME, OUTPUT, EDITION
+MODELS=HOME/'models'
 FORMATS={'fp8':5.41,'int8':5.41,'hq':5.41,'quality':5.81,'balanced':5.03,'compact':4.14}
 CAL=[
  'A bright anime illustration of an adult cyclist in a yellow jacket, blue sky, cherry blossoms, wide angle.',
@@ -25,8 +25,8 @@ TEST=[
  'Graphic poster for a city cafe, large text "BLUE MOON", a blue porcelain coffee cup, yellow background, elegant lettering.',
 ]
 def defaults():
-    return dict(source='',dest=str(ROOT/'output'),
-        modes=['hq'],action='save',compare=False,images=True,reuse=False,theme='dark',
+    return dict(source='',dest=str(OUTPUT),
+        modes=['int8' if EDITION=='CPU' else 'hq'],action='save',compare=False,images=True,reuse=False,theme='dark',
         balanced_profile='auto',seed=8531,cfg=4.0,steps=32,size=1024,
         calsteps=12,calsize=512,rows=64,cal=CAL,tests=TEST,te=str(MODELS/'qwen3.5_9b_int8_convrot.safetensors'),
         vae=str(MODELS/'flux2-vae.safetensors'),lang='ja',name='',baseline='',ctq_device='cpu',

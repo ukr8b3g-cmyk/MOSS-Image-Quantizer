@@ -1,0 +1,106 @@
+"""Portable settings, worker paths and fallback behavior. No CUDA or real model required."""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import app
+import devices
+import environment
+import portable_paths as pp
+from jobs import read_json
+
+
+class PortableTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name)
+        self.home = self.base / 'USB 量子化'
+        self.dest = self.home / '保存先'
+        self.dest.mkdir(parents=True)
+        for key, value in dict(EDITION='CPU', HOME=self.home, OUTPUT=self.home/'output').items():
+            ctx = patch.object(pp, key, value)
+            ctx.start()
+            self.addCleanup(ctx.stop)
+
+    def test_moving_tree_keeps_presets_and_nested_paths(self):
+        prefs = dict(environment=dict(python=str(self.home/'runtime/python.exe'), comfy=''),
+                     config=dict(source=str(self.home/'models/test.safetensors'), dest=str(self.dest),
+                                 cal=['portable://untouched']), destinations=[str(self.dest)],
+                     presets={'source': {'dest': 'not a path'}}, runtime=dict(python=str(self.home/'runtime/python.exe')))
+        saved = pp.map_paths(prefs, pp.pack)
+        self.assertEqual(saved['config']['dest'], 'portable://保存先')
+        self.assertEqual(prefs['config']['dest'], str(self.dest))
+        moved = self.home.rename(self.base/'moved')
+        with patch.object(pp, 'HOME', moved):
+            actual = pp.map_paths(saved, pp.unpack)
+            self.assertEqual(actual['config']['dest'], str(moved/'保存先'))
+            self.assertEqual(actual['runtime']['python'], str(moved/'runtime/python.exe'))
+            self.assertEqual(actual['config']['cal'], prefs['config']['cal'])
+            self.assertEqual(actual['presets'], prefs['presets'])
+            self.assertEqual(actual['destinations'], [str(moved/'保存先')])
+
+    def test_unrelated_volume_and_traversal_are_not_restored(self):
+        with patch.object(pp, 'volume_id', return_value='abcd'):
+            folder = str(self.base / 'elsewhere')
+            ref = pp.pack(folder)
+            self.assertTrue(ref.startswith('volume://abcd/'))
+            self.assertEqual(pp.unpack(ref), folder)
+            self.assertFalse(pp.unpack('portable://../file'))
+            self.assertFalse(pp.unpack('portable://'+self.home.as_posix()))
+        with patch.object(pp, 'volume_id', return_value='1234'):
+            self.assertFalse(pp.unpack(ref))
+
+    def test_destination_saved_without_conversion_and_falls_back(self):
+        settings = self.home/'settings.json'
+        prefs = dict(config={}, destinations=[])
+        with patch.multiple(app, DATA=settings, prefs=prefs, TEST=False):
+            app.save_destination(str(self.dest))
+            self.assertEqual(read_json(settings)['config']['dest'], 'portable://保存先')
+            self.assertIsNone(app.save_destination(''))
+            self.assertIsNone(app.save_destination(str(self.home/'missing')))
+            self.assertEqual(prefs['config']['dest'], str(self.dest))
+            self.dest.rmdir()
+            c = pp.map_paths(read_json(settings), pp.unpack)['config']
+            self.assertEqual(c['dest'], str(self.dest))
+            self.assertEqual(pp.restore(c)['dest'], str(pp.OUTPUT))
+            self.assertEqual(pp.restore(dict(source=str(self.home/'missing')))['source'], '')
+
+    def test_package_cache_is_local_and_invalidates(self):
+        files=['runtime/python.exe','probe_runtime.py','runtime/python313._pth']
+        for name in ('torch/version.py','torch/lib/torch_cpu.dll','numpy/__init__.py',
+                     'packaging/__init__.py','comfy_kitchen/__init__.py','safetensors/_safetensors_rust.pyd'):
+            files.append('runtime/Lib/site-packages/'+name)
+        for name in files:
+            file=self.home/name
+            file.parent.mkdir(parents=True,exist_ok=True)
+            file.touch()
+        with patch.multiple(environment, DATA=self.home, ROOT=self.home, EDITION='CPU',
+                            PYTHON=self.home/files[0]), patch.object(environment,'probe',
+                            return_value=dict(native=True,base='build path')) as check:
+            self.assertTrue(environment.bundled_probe(True)['native'])
+            self.assertTrue(environment.bundled_probe(True)['cached'])
+            self.assertNotIn('base',environment.bundled_probe(True))
+            self.assertEqual(check.call_count,1)
+            (self.home/files[-1]).write_bytes(b'new')
+            environment.bundled_probe(True)
+            self.assertEqual(check.call_count,2)
+            check.return_value={'error':'failed'}
+            environment.bundled_probe(False)
+            self.assertIn('error',environment.bundled_probe(True))
+            self.assertEqual(check.call_count,4)
+
+    def test_portable_defaults_ignore_other_installations(self):
+        with patch.object(environment, 'EDITION', 'CPU'), \
+             patch.object(environment, 'candidates', side_effect=AssertionError), \
+             patch.object(environment, 'libraries', side_effect=AssertionError), \
+             patch.object(environment, 'MODELS', self.home), \
+             patch.dict(os.environ, MOSS_COMFY='other', MOSS_PYTHON='other', CUDA_VISIBLE_DEVICES='-1'):
+            cfg, candidates = environment.initial(dict(python='old', gpu='auto'))
+            self.assertFalse(candidates)
+            self.assertEqual(cfg, dict(comfy='', python=str(pp.PYTHON), ctq='', gpu='cpu'))
+            self.assertFalse(environment.model_candidates()['source'])
+            with patch.object(devices, 'query', side_effect=AssertionError):
+                self.assertEqual(devices.discover(), [])

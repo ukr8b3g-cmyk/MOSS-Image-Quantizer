@@ -23,6 +23,7 @@ def query(device=None):
     return result
 
 def discover():
+    if os.environ.get('CUDA_VISIBLE_DEVICES','all').strip() in ('','-1'):return []
     try:cards=query()
     except (OSError,subprocess.SubprocessError,ValueError):return []
     if 'CUDA_VISIBLE_DEVICES' in os.environ:

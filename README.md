@@ -2,23 +2,39 @@
 
 # MOSS Image Quantizer
 
-Quantize MOSS-Image BF16 checkpoints on Windows, including the official Base and SFT files and compatible merges. **INT8 HQ reduces a 10.16 GB checkpoint to about 5.41 GB** and uses samples from that model to correct rounding errors.
+Convert a **10.16 GB MOSS-Image BF16** checkpoint to **5.41 GB with INT8 HQ** or **4.14 GB with Compact**. Choose the file where it is, select a format and save a separate `.safetensors` file. Supports Base, SFT and compatible merges.
 
-**All six formats work without ComfyUI, ctq or a separate Qwen download.** You can export FP8 and standard INT8 on a CPU. The four formats that use calibration require an NVIDIA GPU. The app saves a new `.safetensors` file and leaves the original intact.
+**Windows Portable includes Python.** The built-in prompts work without ComfyUI, ctq or a separate Qwen download.
 
-[Download ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Getting started](#getting-started) · [Choosing a format](#choosing-a-format) · [Benchmarks](#benchmarks) · [Image comparisons](#image-comparisons)
+[Getting started](#getting-started) · [Choosing a format](#choosing-a-format) · [Benchmarks](#benchmarks) · [Image comparisons](#image-comparisons)
 
-![Balanced in Auto mode with the source, destination and estimated output size](docs/ui/convert-en.png)
+## MOSS Image Quantizer Portable
+
+| Windows x64 · v1.0.0 | ZIP download | Extracted | Supported formats |
+|---|---:|---:|---|
+| **[NVIDIA Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | All six, including INT8 HQ and Balanced |
+| **[CPU Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | Standard INT8 and FP8 |
+
+[Release notes and SHA-256 files](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0) · [Source ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Build instructions](portable/BUILD.md)
+
+Choose **one** ZIP. The `app` folder is about 2.62 MB, including 2.34 MB of built-in prompt data. Most of the package is Python, PyTorch and supporting libraries. Model weights are separate. Sizes use decimal MB and GB.
 
 ## Getting started
 
-1. Extract the ZIP to a writable folder. Have a [BF16 Base or SFT checkpoint](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) or a compatible BF16 merge ready. Model weights are a separate download.
-2. If you already have a [compatible Python environment](#requirements), skip to step 3. For a new NVIDIA environment, run [Setup-Standalone.cmd](Setup-Standalone.cmd) once. It needs the Windows Python launcher (`py`) and a CUDA 13.0 compatible driver. Press **Y** to download several GB into a new `.venv`. [Setup details](README.en.md#all-formats-without-comfyui)
-3. Open **`Launch.cmd`**. The interface starts in Japanese with a dark theme. Select **English** in the first dialog.
-4. In **Environment**, set **Runtime** to **No ComfyUI (built-in prompts)**. Leave **ComfyUI folder** blank. For **Worker Python**, select `.venv\Scripts\python.exe` if you ran setup. Select **Check and save**, check the available formats, then select **Done**.
-5. Under **Input model**, select **Browse**. Choose one or more formats and a destination. Check the file names, disk space and free VRAM estimate in **Output summary**, then select **Convert**. Existing files are preserved.
+1. Extract the entire ZIP to a short, writable path. Open **`MOSS Image Quantizer.exe`**. Choose **English** in the top right. The app checks its environment in the background. If the browser stays closed, run `Launch.cmd` and open the local URL it prints.
+2. Under **Input model → Browse**, select a [MOSS-Image Base or SFT BF16 checkpoint](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) or a compatible merge. The file can stay where it is. Files in `models` also appear as suggestions.
+3. Select a format and check **Destination**. The default is `output` beside the launcher. The app remembers an existing folder as soon as you choose it or confirm its path. If it is missing next time, the app returns to `output`.
+4. Check the file name and free space under **Output summary**, then select **Convert**. The app keeps the original and refuses to overwrite an existing file.
 
-If the tab loses its connection, select **Reconnect**. See [connection recovery](README.en.md#if-the-connection-drops) if the app has closed.
+![NVIDIA Portable with a Base model, INT8 HQ and the default output folder](docs/ui/portable-en.png)
+
+*Example screen using sample paths, storage and GPU readings. See [benchmarks](#benchmarks) for measured results.*
+
+**Moving the app.** Quit with the power button and move the whole folder. Paths inside the package follow it. Other folders on the same USB volume also follow a drive-letter change. If an external input is missing, select it again. Use NTFS or exFAT for large checkpoints.
+
+**Hardware.** For the four calibration formats, we recommend a BF16-capable NVIDIA GPU with 16 GB VRAM, a CUDA 13.0 compatible driver and 32 GB system RAM. Default calibration checks for at least 11,500 MiB of free VRAM. Allow 4.14–5.81 GB per output in addition to the input and application.
+
+**Prefer your own Python?** See [source setup](README.en.md#getting-started) or [Setup-Standalone.cmd](Setup-Standalone.cmd). If the connection drops, follow the [recovery steps](README.en.md#if-the-connection-drops).
 
 ### Choosing a format
 
@@ -36,18 +52,20 @@ Only **W6A8 Balanced** shows [Balanced layer protection](README.en.md#balanced-l
 
 For HQ, Quality, Balanced and Compact, the app measures how your model processes four built-in prompts. It samples inputs at 168 projections to correct for quantization error. No image dataset, VAE or running ComfyUI server is required. For your own prompts, select [ComfyUI and Qwen3.5-9B](README.en.md#if-your-comfyui-installation-is-missing).
 
-Keep `assets/calibration.safetensors` (2.34 MB) in place. It contains Qwen embeddings for the four prompts and an empty string. The default 512 × 512 is the calibration size. We used 1024 × 1024 for the image tests. Neither value limits the resolution of images you generate later.
+Keep `assets/calibration.safetensors` (under `app` in Portable) (2.34 MB) in place. It contains Qwen embeddings for the four prompts and an empty string. The default 512 × 512 is the calibration size. We used 1024 × 1024 for the image tests. Neither value limits the resolution of images you generate later.
 
 On an RTX 5060 Ti, all 168 sampled input tensors matched the ComfyUI run exactly for Base and SFT at 256 × 256 (one prompt, three steps). Base also matched at the default 512 × 512 (four prompts, 12 steps). The image benchmarks below used ComfyUI.
 
 ### Requirements
 
+Portable includes the Python packages for built-in prompts. Use this table when setting up the source edition.
+
 | Task | What you need |
 |---|---|
 | Launch, history and model analysis | Windows, Python 3.10+ and a browser |
-| FP8 export | PyTorch with E4M3FN support and safetensors. CPU supported |
-| Standard INT8 export | PyTorch, safetensors and comfy-kitchen with row-wise INT8 and ConvRot. CPU supported |
-| INT8 HQ and Quality | NVIDIA GPU, CUDA PyTorch with BF16 and RMSNorm, safetensors, NumPy and comfy-kitchen with ConvRot, RMS AdaLN and split-half RoPE |
+| FP8 export | PyTorch with E4M3FN support, NumPy and safetensors. CPU supported |
+| Standard INT8 export | PyTorch, safetensors, NumPy, packaging and comfy-kitchen with row-wise INT8 and ConvRot. CPU supported |
+| INT8 HQ and Quality | NVIDIA GPU, CUDA PyTorch with BF16 and RMSNorm, safetensors, NumPy, packaging and comfy-kitchen with ConvRot, RMS AdaLN and split-half RoPE |
 | Balanced and Compact | HQ requirements plus W6A8 support in comfy-kitchen. Compact also requires W4A8 |
 | Custom calibration prompts | Also requires MOSS-capable ComfyUI with the selected formats, Pillow and [Qwen3.5-9B](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders) |
 
@@ -60,6 +78,8 @@ Calibration checks for at least 11,500 MiB of free VRAM. The estimate rises with
 Each column represents one block. This Balanced export retains 12 attention outputs in BF16, uses INT8 for 114 projections and W6A8 for 42. Select a cell for its size and quantization settings. **History → Show layers** opens the saved layer map.
 
 ## Benchmarks
+
+These earlier image tests compare quantization formats. For v1.0.0 we verified launch and path recovery on a USB drive with CUDA disabled. GPU conversion in the packaged build remains untested.
 
 These development tests compare images generated with BF16, [convert_to_quant](https://github.com/silveroxides/convert_to_quant) (ctq) INT8 and INT8 HQ. **The times are for image sampling.** The app itself exports models and does not generate images. The ctq column refers to a separately converted checkpoint, distinct from this app’s standard INT8 option.
 
@@ -121,23 +141,39 @@ In the **Base** row, compare the shape of the spout and the knob on the lid acro
 
 ## 日本語
 
-[ダウンロード（ZIP）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [初めて使うとき](#初めて使うとき) · [形式の選び方](#形式の選び方) · [操作ガイド](README.ja.md) · [ベンチマーク](#ベンチマーク) · [生成画像の比較](#生成画像の比較) · [English](#moss-image-quantizer)
+**MOSS-Image 専用の量子化アプリです。** 公式 Base・SFT や互換マージモデルの BF16 ファイルを選び、容量を抑えた別の `.safetensors` ファイルを作れます。公式モデル約 10.16 GB なら **INT8 HQ で約 5.41 GB、Compact で約 4.14 GB** が目安です。
 
-MOSS-Image の公式 Base・SFT や、自分でマージした互換モデルを Windows で量子化できます。**INT8 HQ なら約 10.16 GB の BF16 モデルが約 5.41 GB** になります。変換時にモデルの動きを調べ、数値を丸めるときの誤差を補正します。
+**ポータブル版は Python 同梱です。** 標準設定なら ComfyUI、ctq、Qwen も用意する必要がありません。
 
-**標準設定なら全6形式で ComfyUI も ctq も不要です。Qwen を別途ダウンロードする必要もありません。** FP8 と通常の INT8 は CPU でも変換できます。残りの4形式には NVIDIA GPU が必要です。変換結果は別の `.safetensors` ファイルに保存し、元のモデルはそのまま残します。
+[初めて使うとき](#初めて使うとき) · [形式の選び方](#形式の選び方) · [操作ガイド](README.ja.md) · [ベンチマーク](#ベンチマーク) · [生成画像の比較](#生成画像の比較) · [English](#moss-image-quantizer)
 
-![日本語の量子化画面。Balanced の自動設定、入力モデル、保存先と出力容量](docs/ui/convert-ja.png)
+### MOSS Image Quantizer Portable の使い方
+
+| Windows x64 向け v1.0.0 | ZIP 容量 | 展開後 | 使える形式 |
+|---|---:|---:|---|
+| **[NVIDIA 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | INT8 HQ、Balanced を含む全6形式 |
+| **[CPU 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.0/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | 通常の INT8 と FP8 |
+
+[リリースノートと SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0) · [ソース版 ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [ポータブル版の作成方法](portable/BUILD.md)
+
+ダウンロードは**どちらか1つ**で十分です。アプリ本体の `app` フォルダーは、標準プロンプトのデータ約 2.34 MB を含めて約 2.62 MB です。パッケージの大部分は同梱の Python や PyTorch などが占めています。モデルは別途ご用意ください。表の容量は十進表記です。
 
 ### 初めて使うとき
 
-1. ZIP を書き込み可能なフォルダーに展開します。[公式 Base・SFT の BF16](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) または互換性のある BF16 のマージモデルを用意してください。モデル本体は同梱していません。
-2. [必要な環境](#必要な環境)がそろっていれば手順3に進みます。NVIDIA 用の環境を新しく作る場合は、Windows の Python ランチャー（`py`）と CUDA 13.0 対応ドライバーを用意します。[Setup-Standalone.cmd](Setup-Standalone.cmd) を開いて **Y** を押すと、数 GB のパッケージをダウンロードして専用の `.venv` を作ります。[セットアップの詳細](README.ja.md#comfyui-なしで全形式を使う)
-3. **`Launch.cmd`** をダブルクリックします。初期表示は日本語・ダークです。
-4. **実行環境** の **実行方式** で **ComfyUI なし（標準プロンプト）** を選びます。**ComfyUI フォルダー** は空欄で構いません。手順2で環境を作った場合は、**処理用 Python** に `.venv\Scripts\python.exe` を指定します。**診断して保存** で使える形式を確認し、**完了** を押します。
-5. **入力モデル** の **参照** からファイルを選び、形式と保存先を指定します。右側の **出力の確認** でファイル名、空き容量、必要な空き VRAM を確認して **変換開始** を押します。複数の形式をまとめて選べます。既存ファイルは上書きしません。
+1. 書き込み可能なフォルダーに ZIP 全体を展開し、**`MOSS Image Quantizer.exe`** を開きます。ブラウザーに量子化画面が開き、環境診断が始まります。画面が開かない場合は `Launch.cmd` を実行し、表示された URL を開いてください。
+2. **入力モデル → 参照** で [MOSS-Image の Base・SFT の BF16 ファイル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) または互換マージモデルを選びます。ファイルは今の場所に置いたままで構いません。`models` に置くと選択候補にも表示されます。
+3. **量子化形式** を選び、**保存先** を確認します。初期設定は起動ファイルの隣の `output` です。別のフォルダーを選ぶか、既存のフォルダーのパスを入力して確定すると、その場で記憶します。次回起動時に見つからなければ `output` に戻ります。
+4. 右側の **出力の確認** でファイル名と空き容量を確かめて、**変換開始** を押します。元のモデルは残り、同名ファイルも上書きしません。
 
-接続が切れたら **再接続** を押します。アプリ本体が終了している場合は[復旧手順](README.ja.md#接続が切れたとき)をご覧ください。
+![NVIDIA ポータブル版で Base を選び、INT8 HQ の出力容量と保存先を確認する画面](docs/ui/portable-ja.png)
+
+*画面のパス、空き容量、GPU の数値は説明用の例です。実測値は[ベンチマーク](#ベンチマーク)に掲載しています。*
+
+**USB で持ち運ぶとき**　右上の電源ボタンで終了してから、フォルダーごと移動します。ドライブ文字が変わっても、アプリ内や同じ USB 内のパスは移動先に合わせて復元します。外部の入力ファイルが見つからない場合は、改めて選んでください。大きなモデルを保存する USB には NTFS または exFAT を使います。
+
+**必要スペックの目安**　キャリブレーションを使う4形式には、BF16 対応の NVIDIA GPU（VRAM 16 GB）、CUDA 13.0 対応ドライバー、メインメモリ 32 GB を推奨します。標準設定では最低 11,500 MiB の空き VRAM が必要です。入力とアプリのほかに、出力1本あたり約 4.14～5.81 GB の空き容量を見込んでください。
+
+**既存の Python を使う場合**　[ソース版の導入手順](README.ja.md#最初の起動)と [Setup-Standalone.cmd](Setup-Standalone.cmd) をご覧ください。接続が切れた場合は[復旧手順](README.ja.md#接続が切れたとき)を参照してください。
 
 ### 形式の選び方
 
@@ -155,18 +191,20 @@ MOSS-Image の公式 Base・SFT や、自分でマージした互換モデルを
 
 HQ・Quality・Balanced・Compact では、標準の4つのプロンプトでモデルを動かし、変換対象の168か所にどんな値が入るかを測ります。これがキャリブレーションです。画像データセットや VAE の用意、ComfyUI サーバーの起動は不要です。独自のプロンプトを使う場合は [ComfyUI と Qwen3.5-9B](README.ja.md#comfyui-が候補にないとき) を指定します。
 
-`assets/calibration.safetensors`（約 2.34 MB）には、標準の4文と空の文を Qwen で処理した結果が入っています。削除せずにお使いください。既定の 512 × 512 はキャリブレーション用、1024 × 1024 は作例の生成に使ったサイズです。どちらも生成解像度の上限ではありません。
+`assets/calibration.safetensors`（ポータブル版は `app` 内、約 2.34 MB）には、標準の4文と空の文を Qwen で処理した結果が入っています。削除せずにお使いください。既定の 512 × 512 はキャリブレーション用、1024 × 1024 は作例の生成に使ったサイズです。どちらも生成解像度の上限ではありません。
 
 RTX 5060 Ti で公式 Base・SFT を検証し、256 × 256（1文、3ステップ）で抽出した168か所の層入力が ComfyUI 経由の結果とすべて一致しました。Base は既定の512 × 512（4文、12ステップ）でも一致しました。下の画質ベンチマークは ComfyUI 経由の測定結果です。
 
 ### 必要な環境
 
+ポータブル版には標準設定で使う Python パッケージを同梱しています。ソース版を準備するときは、次の表を参考にしてください。
+
 | 操作 | 必要なもの |
 |---|---|
 | 起動・履歴・モデル分析 | Windows、Python 3.10 以降、ブラウザー |
-| FP8 保存 | E4M3FN 対応 PyTorch、safetensors。CPU 対応 |
-| 通常の INT8 保存 | PyTorch、safetensors、行単位 INT8 と ConvRot に対応した comfy-kitchen。CPU 対応 |
-| INT8 HQ・Quality | NVIDIA GPU、BF16 と RMSNorm 対応の CUDA 版 PyTorch、safetensors、NumPy、ConvRot・RMS AdaLN・split-half RoPE 対応の comfy-kitchen |
+| FP8 保存 | E4M3FN 対応 PyTorch、safetensors、NumPy。CPU 対応 |
+| 通常の INT8 保存 | PyTorch、safetensors、NumPy、packaging、行単位 INT8 と ConvRot に対応した comfy-kitchen。CPU 対応 |
+| INT8 HQ・Quality | NVIDIA GPU、BF16 と RMSNorm 対応の CUDA 版 PyTorch、safetensors、NumPy、packaging、ConvRot・RMS AdaLN・split-half RoPE 対応の comfy-kitchen |
 | Balanced・Compact | HQ の環境に加え、comfy-kitchen の W6A8 対応。Compact では W4A8 対応も必要 |
 | 独自プロンプト | さらに MOSS と選択した形式に対応する ComfyUI、Pillow、[Qwen3.5-9B](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders) |
 
@@ -179,6 +217,8 @@ RTX 5060 Ti で公式 Base・SFT を検証し、256 × 256（1文、3ステッ�
 横の1列が1ブロックです。画面の Balanced では、注意機構の出力12層を BF16 に残し、114層を INT8、42層を W6A8 に変換しています。セルを選ぶと容量や量子化設定が分かります。変換後も **実行履歴 → 層を表示** で確認できます。
 
 ### ベンチマーク
+
+下の表は開発時に量子化方式を比較した結果です。ポータブル版 v1.0.0 では GPU を無効にして USB からの起動とパスの復元を確認しました。今回の配布パッケージでの GPU 変換は未検証です。
 
 **表の秒数は画像生成時のサンプリング時間です。** このツールの機能はモデルの変換と分析です。比較画像は開発時に ComfyUI で生成しました。比較用の ctq INT8 は [convert_to_quant](https://github.com/silveroxides/convert_to_quant) で別途作成しており、画面で選べる通常の INT8 とは区別しています。
 

@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from settings import conversion,paths
+from portable_paths import map_paths,unpack
 from guard import Monitor,idle,selected_luid
 from devices import needs_cal,required,query
 from jobs import plan,read_json,write_json
@@ -122,7 +123,7 @@ if __name__=='__main__':
     sys.argv=sys.argv[:1]
     try:
         if extra:raise ValueError('Expected only the conversion folder')
-        run_job(read_json(run/'config.json'),run)
+        run_job(map_paths(read_json(run/'config.json'),unpack),run)
     except Exception as e:
         print('@'+json.dumps(['cancelled' if isinstance(e,InterruptedError) else 'error',0,1,str(e)]),flush=True)
         traceback.print_exc()

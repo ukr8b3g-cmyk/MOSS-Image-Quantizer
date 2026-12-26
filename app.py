@@ -1,9 +1,10 @@
 """Local-only browser app with native Windows pickers and one serial worker."""
 import sys
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parent))
+sys.path.insert(0,str(Path(__file__).absolute().parent))
 from settings import ROOT, MODELS, FORMATS, defaults, normalize, paths, conversion, export_options
 import environment,devices
+import portable_paths as portable
 from analysis import analyze
 from report import document
 from jobs import plan,read_json,write_json
@@ -13,15 +14,19 @@ from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 
 TOKEN=secrets.token_urlsafe(24)
 LOCK=threading.RLock()
-DATA=ROOT/'preferences.json'
-RUNS=ROOT/'runs'
+DATA=portable.DATA/('settings.json' if portable.EDITION else 'preferences.json')
+RUNS=portable.DATA/('history' if portable.EDITION else 'runs')
+if portable.EDITION:
+    portable.DATA.mkdir(exist_ok=True)
+    portable.OUTPUT.mkdir(exist_ok=True)
+    if portable.EDITION=='CPU':os.environ['CUDA_VISIBLE_DEVICES']='-1'
 TEST='--test' in sys.argv
 
 gpu=Gpu()
 try:
-    prefs={} if TEST or not DATA.is_file() else read_json(DATA)
+    prefs={} if TEST or not DATA.is_file() else portable.map_paths(read_json(DATA),portable.unpack)
     if not isinstance(prefs,dict):prefs={}
-    config=conversion(prefs.get('config',prefs),history=True)
+    config=portable.restore(conversion(prefs.get('config',prefs),history=True))
 except (OSError,ValueError,TypeError,AttributeError):
     prefs={}
     config=defaults()
@@ -30,12 +35,17 @@ config['allow_unverified']=False
 saved=prefs.get('environment')
 if not isinstance(saved,dict):saved=None
 envcfg,choices=environment.initial(saved)
-first_setup=not saved or saved!=envcfg
+first_setup=not portable.EDITION and (not saved or saved!=envcfg)
 diagnosis=None
 model_root=str(prefs.get('model_root',''))
+if portable.EDITION:
+    saved=envcfg
+    for key,exists in [('recent',Path.is_file),('destinations',Path.is_dir)]:
+        prefs[key]=[v for v in prefs.get(key,[]) if exists(Path(v))]
+    if model_root and not Path(model_root).is_dir():model_root=''
 models=environment.model_candidates(envcfg['comfy'],model_root)
 # A detected file is a suggestion, never an implicit replacement for a saved input.
-if not Path(config['te']).is_file() and (not prefs.get('config',{}).get('te') or config['te']==defaults()['te']):
+if not portable.EDITION and not Path(config['te']).is_file() and (not prefs.get('config',{}).get('te') or config['te']==defaults()['te']):
     config['te']=next(iter(models['te']),'')
 if '--file' in sys.argv and sys.argv.index('--file')+1<len(sys.argv):
     path=sys.argv[sys.argv.index('--file')+1]
@@ -49,7 +59,7 @@ paused=False
 last=time.monotonic()
 
 def persist():
-    if not TEST:write_json(DATA,prefs)
+    if not TEST:write_json(DATA,portable.map_paths(prefs,portable.pack))
 
 def remember(key,v):
     if v:prefs[key]=[v]+[x for x in prefs[key] if x!=v][:7]
@@ -58,13 +68,13 @@ def remember(key,v):
 def init():
     with LOCK:
         result=dict(**prefs,models=models['source'],suggestions=models,sizes=FORMATS,root=str(ROOT),
-                    available=bool(diagnosis and diagnosis['python']),launchPython=sys.executable,defaultDest=defaults()['dest'],
+                    available=bool(diagnosis and diagnosis['python']),portable=portable.EDITION,launchPython=str(portable.PYTHON) if portable.EDITION else sys.executable,defaultDest=defaults()['dest'],
                     choices=choices,diagnosis=diagnosis,firstSetup=first_setup,standardPrompts=defaults()['cal'])
         result['environment']=envcfg
         return result
 
 def detect(data):
-    cfg,options=environment.initial()
+    cfg,options=environment.initial(scan=True) if portable.EDITION else environment.initial()
     return dict(environment=cfg,choices=options,devices=devices.discover(),
                 suggestions=environment.model_candidates(cfg['comfy'],data.get('model_root','')))
 
@@ -81,8 +91,9 @@ def configure(data):
             folder=environment.clean(data.get('model_root'))
         if folder and not (Path(folder).is_absolute() and Path(folder).is_dir()):
             raise ValueError('Models folder unavailable / モデルフォルダーを確認してください')
-        checked=environment.diagnose(cfg)
-        found=environment.model_candidates(cfg['comfy'],folder)
+        automatic=bool(portable.EDITION and data.get('saved'))
+        checked=environment.diagnose(cfg,reuse=True) if automatic else environment.diagnose(cfg)
+        found=models if automatic else environment.model_candidates(cfg['comfy'],folder)
         with LOCK:
             if not data.get('saved') and checked['python']:
                 prefs.update(environment=cfg,model_root=folder)
@@ -92,6 +103,16 @@ def configure(data):
             diagnosis=checked
             models=found
             return init()
+
+def save_destination(value):
+    folder=Path(value)
+    if not folder.is_absolute() or not folder.is_dir():return None
+    with LOCK:
+        if str(folder)!=prefs['config'].get('dest'):
+            prefs['config']['dest']=str(folder)
+            remember('destinations',str(folder))
+            persist()
+        return prefs['destinations']
 
 def preferences(data):
     with LOCK:
@@ -111,7 +132,7 @@ def preferences(data):
 def folder_of(key):
     if not re.fullmatch('[a-zA-Z0-9_-]+',key):raise ValueError('Invalid run')
     path=(RUNS/key).resolve()
-    if path.parent!=RUNS or not (path/'config.json').is_file():raise ValueError('No run')
+    if path.parent!=RUNS.resolve() or not (path/'config.json').is_file():raise ValueError('No run')
     return path
 
 def history():
@@ -119,7 +140,7 @@ def history():
     for path in sorted(RUNS.glob('*/config.json'),key=lambda p:p.stat().st_mtime,reverse=True):
         try:
             folder=folder_of(path.parent.name)
-            c=normalize(read_json(path))
+            c=normalize(portable.map_paths(read_json(path),portable.unpack))
             has=(folder/'results.json').is_file()
             state=read_json(folder/'state.json') if (folder/'state.json').is_file() else {}
             layers=folder/'layers.json'
@@ -193,7 +214,7 @@ def locate(data):
     # Browser file drops don't disclose absolute paths. Match a small header fingerprint locally.
     name=Path(data['name']).name
     if not name.endswith('.safetensors'):return ''
-    dirs=[MODELS,ROOT/'output',*map(Path,prefs['destinations'])]
+    dirs=[MODELS,portable.OUTPUT,*map(Path,prefs['destinations'])]
     for value in [data.get('source'),*prefs['recent'],*MODELS.glob('*.safetensors')]:
         if value:dirs.extend((Path(value).parent,Path(value).resolve().parent))
     if data.get('dest'):dirs.append(Path(data['dest']))
@@ -247,7 +268,7 @@ def execute(job):
     try:
         run.mkdir(parents=True,exist_ok=True)
         rt=job['runtime']
-        write_json(run/'config.json',{**export_options(job['c']),'runtime':rt})
+        write_json(run/'config.json',portable.map_paths({**export_options(job['c']),'runtime':rt},portable.pack))
         env={**os.environ,'PYTHONUTF8':'1','PYTHONUNBUFFERED':'1','MOSS_COMFY':rt['comfy'],
              'MOSS_PYTHON':rt['python'],'MOSS_GPU_UUID':rt['gpu'],'CUDA_VISIBLE_DEVICES':rt['gpu']}
         write_json(run/'state.json',dict(state='running'))
@@ -370,6 +391,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path=='/devices':v=devices.discover()
             elif self.path=='/models':v=environment.model_candidates(args.get('comfy',''),args.get('model_root',''))
             elif self.path=='/status':v=snapshot()
+            elif self.path=='/destination':v=save_destination(args['dest'])
             elif self.path=='/prefs':v=preferences(args)
             elif self.path=='/inspect':v=check(conversion(args))
             elif self.path=='/pick':v=choose(args['key'],args['path'],args.get('name',''))
@@ -386,7 +408,8 @@ class Handler(BaseHTTPRequestHandler):
                     v=saved_layers(args['id'],args['mode'])
                 else:v=analyze(args['path'])
             elif self.path=='/config':
-                v=export_options(conversion(read_json(folder_of(args['id'])/'config.json'),history=True))
+                c=portable.map_paths(read_json(folder_of(args['id'])/'config.json'),portable.unpack)
+                v=export_options(portable.restore(conversion(c,history=True)))
             elif self.path=='/start':v=start(args)
             elif self.path=='/control':v=control(args)
             elif self.path=='/open':

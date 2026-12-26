@@ -22,7 +22,7 @@ svg:not([width]){width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fil
 header{border-bottom:1px solid var(--line);background:var(--panel)}
 .wrap{max-width:1224px;padding-inline:28px;margin:auto}
 .top{display:flex;align-items:center;justify-content:space-between;gap:22px;min-height:72px}
-h1{font-size:20px;font-weight:700;letter-spacing:-.6px;white-space:nowrap}h1 span{font-weight:570}
+h1{font-size:20px;font-weight:700;letter-spacing:-.6px;white-space:nowrap}h1 span{font-weight:570}h1 small{display:block;color:var(--accent);font-size:12px;line-height:1.2;letter-spacing:.2px}
 nav{align-self:stretch;gap:17px}nav button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:3px 7px 0;height:100%;color:var(--muted);font-size:15px}
 nav [aria-pressed=true]{color:var(--accent);border-color:var(--primary)}
 .toolbar{gap:7px}.icon{width:37px;height:37px;padding:0;background:none}.toolbar select{height:37px;padding:5px 9px;font-size:14px}#quit{color:var(--muted);border-color:transparent}

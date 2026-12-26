@@ -24,12 +24,15 @@ def probe(mode,directory):
         errors=[]
         try:
             import numpy
+            r['versions']['numpy']=numpy.__version__
             r['numpy']=True
             if mode=='worker':
                 from PIL import Image
                 r['images']=True
         except Exception as e:errors.append(str(e))
         try:
+            import packaging
+            r['versions']['packaging']=packaging.__version__
             from comfy_kitchen.backends.eager.quantization import rotate_int8_convrot_weight,quantize_int8_rowwise
             r['int8']=True
             import comfy_kitchen as ck
@@ -48,6 +51,7 @@ def probe(mode,directory):
             r['ctq_version']=dist.version if dist else package.__version__
             r['ctq']=callable(package.main)
         except Exception as e:r['ctq_error']=str(e)
+    r['cuda_initialized']=torch.cuda.is_initialized()
     return r
 
 if __name__=='__main__':

@@ -30,13 +30,15 @@ function configurePaths(){
  $('installations').onchange=()=>{
   if($('installations').value==='none'){
    $('comfy').value=''
-   if(!$('python').value)$('python').value=state.launchPython||''
+   if(state.portable||!$('python').value)$('python').value=state.launchPython||''
+   envOptions($('gpuChoice').value)
    dirtyEnvironment()
-   $('python').focus()
+   $('installations').focus()
    return
   }
   const item=envChoices.find(x=>x.comfy===$('installations').value)
   $('comfy').value=item?.comfy||'';$('python').value=item?.python||''
+  setPythonAccess()
   if(!item)$('comfy').focus()
   dirtyEnvironment()
  }
@@ -62,10 +64,14 @@ function configurePaths(){
  }
  $('identify').onclick=guard(identifyModel)
 }
+function setPythonAccess(){
+ $('envPython').hidden=!!state.portable&&$('installations').value==='none'
+}
 function syncPython(){
  const path=$('comfy').value.replace(/[\\\/]+$/,'').toLowerCase()
  const cfg=envChoices.find(x=>x.comfy.toLowerCase()===path)
  $('installations').value=cfg?.comfy||'';$('python').value=cfg?.python||''
+ setPythonAccess()
 }
 function dirtyEnvironment(){
  $('diag').hidden=true;envReport=null
@@ -80,10 +86,12 @@ function envOptions(gpu){
  sel.replaceChildren(...envChoices.map(x=>new Option(base(x.comfy)+'  ·  '+(x.moss?x.mixed?'MOSS / W6 / W4':'MOSS':tr('MOSS 非対応|No MOSS support'))+'  ·  '+x.comfy,x.comfy)),new Option(tr('ComfyUI なし（標準プロンプト）|No ComfyUI (built-in prompts)'),'none'),new Option(tr('手動で指定|Choose manually'),''))
  sel.value=selected?.comfy||($('comfy').value?'':'none')
  $('python').placeholder=tr('空欄なら ComfyUI から検出|Leave blank to detect from ComfyUI')
+ setPythonAccess()
  const list=$('gpuChoice')
  list.replaceChildren(new Option(tr('自動（VRAM 容量を優先）|Auto (prefer more VRAM)'),'auto'),
   ...envCards.map(g=>new Option('GPU '+g.index+'  ·  '+g.name+'  ·  '+(g.total/1024).toFixed(1)+' GiB',g.uuid)),
   new Option(tr('CPU（FP8・INT8 の変換保存）|CPU (save FP8 or INT8)'),'cpu'))
+ if(state.portable==='CPU')list.options[0].remove()
  const match=envCards.find(x=>String(x.index)===gpu)
  if(match)gpu=match.uuid
  const chosen=gpu||'auto'
@@ -122,6 +130,7 @@ function showDiagnosis(){
   const row=metric(key,info||(ok?tr('利用可能|Available'):tr('利用不可|Unavailable')))
   row.classList.add(ok?'ok':'missing');rows.append(row)
  }
+ if(d.cached)item(tr('ライブラリ|Libraries'),true,tr('前回の診断結果|Last successful check'))
  item('Python / PyTorch',d.python,d.python?d.versions.python+' / '+d.versions.torch:null)
  if(!d.config.comfy)item(tr('内蔵エンジン|Built-in engine'),d.native,d.native?tr('ComfyUI 未使用|No ComfyUI'):null)
  else item('ComfyUI · MOSS-Image',d.features.moss,d.versions.comfy)
@@ -161,6 +170,7 @@ function availability(){
   const desc=label.querySelector('small')
   const reason=k==='fp8'?'PyTorch を確認してください|Check PyTorch':
    k==='int8'?'comfy-kitchen を確認してください|Check comfy-kitchen':
+   state.portable==='CPU'?'NVIDIA 版で利用できます|Available in the NVIDIA edition':
    !d?.config.comfy&&!d?.native?'同梱データと comfy-kitchen を確認|Check bundled data and comfy-kitchen':
    d?.config.comfy&&!d.features.moss?'MOSS 対応の ComfyUI が必要です|Requires MOSS support':
    !d?.cuda?'CUDA が必要です|Requires CUDA':
@@ -188,13 +198,13 @@ async function checkEnvironment(saved){
   if(envReport.python){
    const current=$('te').value,encoders=result.suggestions.te
    if(encoders.length&&(!current||(!saved&&current===before.te[0]&&!encoders.includes(current))))$('te').value=encoders[0]
-   if((first||!saved)&&!envReport.formats.hq&&selected().join()==='hq'){
+   if((first||!saved||state.portable)&&!envReport.formats.hq&&selected().join()==='hq'){
     const fallback=['int8','fp8'].find(k=>envReport.formats[k])
     if(fallback){$('hq').checked=false;$(fallback).checked=true}
    }
   }
   fillEnvironment(result.environment,args.model_root||result.model_root)
-  updateSources();showDiagnosis()
+  updateSources();showDiagnosis();drawGpu(last.gpu)
   if($('environment').open)requestAnimationFrame(()=>{$('environment').scrollTop=$('environment').scrollHeight})
  }catch(e){
   put('envStatus',msg(e))
