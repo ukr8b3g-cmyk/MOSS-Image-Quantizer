@@ -2,16 +2,40 @@
 
 [Overview and benchmarks](README.md) · [日本語ガイド](README.ja.md)
 
-A local Windows application for converting MOSS-Image BF16 checkpoints. All six formats work without ctq. The interface starts in Japanese with a dark theme. Select English in the first dialog or the top-right menu. Light mode is available from the toolbar.
+Convert MOSS-Image BF16 checkpoints on Windows, including compatible merges. With the built-in prompts, all six formats work without ComfyUI, ctq or a separate Qwen download.
+
+[Download ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Formats and sizes](#formats-and-output) · [Balanced layer protection](#balanced-layer-protection) · [Connection recovery](#if-the-connection-drops)
 
 ## Getting started
 
-For a new environment, start with [All formats without ComfyUI](#all-formats-without-comfyui).
+Extract the ZIP to a writable folder. You need Windows, Python 3.10 or later and a browser.
 
-1. Extract the project to a writable folder and open `Launch.cmd`. Use an existing Python 3.10 or later. ComfyUI Portable's `python_embeded\python.exe` can also launch the app. To create an icon in the project folder, run `launcher\CreateShortcut.cmd`. Recreate the shortcut after moving the folder.
-2. In **Environment**, choose **No ComfyUI (built-in prompts)** and the worker Python. For custom prompts, choose a MOSS-capable ComfyUI installation and its Python.
-3. Select **Check and save**, review the available formats and select **Done**. The gear button reopens settings. The app does not install packages.
-4. Select a BF16 file, one or more formats and a destination. For calibration through ComfyUI, check the Qwen3.5-9B path. Check the file names and space estimate in **Output summary**, then select **Convert**. You can select files in place without copying them or creating symbolic links.
+- **New NVIDIA environment** · Start with [Setup-Standalone.cmd](#all-formats-without-comfyui).
+- **Existing Python environment** · Check the [packages for your format](#requirements) and launch the app directly.
+- **CPU only** · Choose [FP8 or standard INT8](#cpu-export-without-comfyui). You can skip setup entirely for model analysis.
+
+1. Double-click `Launch.cmd`. The app starts in Japanese with a dark theme. Select **English** in the first dialog. The toolbar also lets you change languages and themes.
+2. In **Environment → Runtime**, choose **No ComfyUI (built-in prompts)**. Leave **ComfyUI folder** blank.
+3. For **Worker Python**, select the interpreter that has your conversion packages. After standalone setup, this is `.venv\Scripts\python.exe` in the project folder.
+4. Select **Check and save**, confirm your format is listed, then select **Done**. The gear button reopens settings. Diagnostics do not install or update packages.
+5. Select a [Base or SFT BF16 checkpoint](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) or a compatible merge. Choose [formats and a destination](#formats-and-output). You can select files in place without copying them or creating symbolic links. Check **Output summary** and select **Convert**.
+
+![Diagnostics with all six formats enabled using the built-in engine and an example worker Python path](docs/ui/environment-en.png)
+
+The example shows the dialog after a successful check. For custom prompts, select a [MOSS-capable ComfyUI installation](#if-your-comfyui-installation-is-missing), its Python and Qwen3.5-9B. ComfyUI Portable's `python_embeded\python.exe` can also launch the app.
+
+Run `launcher\CreateShortcut.cmd` to create an icon in the project folder. Recreate the shortcut after moving the folder. You can drop a checkpoint onto the shortcut and use the power button in the top right to exit.
+
+### Installing and updating with Git
+
+To use Git instead of the ZIP, open PowerShell in the parent folder where you want the project.
+
+```powershell
+git clone https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer.git
+Set-Location MOSS-Image-Quantizer
+```
+
+Follow the setup steps above. To update a standard checkout tracking `main`, close the app and run `git pull --ff-only` in the project folder. For ZIP updates, extract the new version to a separate folder to keep your previous settings and outputs intact. You can point **Worker Python** to the previous environment.
 
 ### If the connection drops
 
@@ -21,9 +45,9 @@ If the app has stopped, run `Launch.cmd` and use the newly opened tab. Confirm t
 
 ### All formats without ComfyUI
 
-Choose an existing Python that meets the requirements below or run `Setup-Standalone.cmd` before launching. The optional setup needs the Windows Python launcher (`py`) and an NVIDIA driver compatible with CUDA 13.0. Confirm with Y to download several GB of packages into a new project-local `.venv`. An existing folder is left untouched. Select `.venv\Scripts\python.exe` as the worker.
+Choose an existing Python that meets the requirements below or run `Setup-Standalone.cmd` before launching. The optional setup needs the Windows Python launcher (`py`) and an NVIDIA driver compatible with CUDA 13.0. Confirm with **Y** to download several GB into a new project-local `.venv`. Setup installs CUDA 13.0 PyTorch, comfy-kitchen 0.2.40 or later, safetensors, NumPy and their dependencies. An existing folder is left untouched. Select `.venv\Scripts\python.exe` as the worker.
 
-`assets/calibration.safetensors` (2.34 MB) contains Qwen3.5-9B INT8 ConvRot embeddings of the four built-in prompts and an empty string. It contains no model weights. The worker measures activations on each input checkpoint. Select **Restore four built-in prompts** in advanced settings if a previous preset contains custom text.
+`assets/calibration.safetensors` (2.34 MB) contains Qwen3.5-9B INT8 ConvRot embeddings of the four built-in prompts and an empty string. It contains no model weights. The worker measures activations on each input checkpoint. If a preset contains custom text, select **Calibration and advanced settings → Restore four built-in prompts**.
 
 **Resolution** controls the square calibration input. Use a positive multiple of 16, default 512. The exported checkpoint does not lock generation to this size. The benchmark used 1024 × 1024. See the [official guide](https://github.com/OpenMOSS/MOSS-Image/blob/main/USERGUIDE.md) for generation recommendations.
 
