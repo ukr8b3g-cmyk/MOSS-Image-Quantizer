@@ -20,7 +20,7 @@ if not errorlevel 1 exit /b 1
 py.exe -3 -c "import sys;sys.exit(sys.version_info < (3,10))" || goto failed
 py.exe -3 -m venv .venv || goto failed
 ".venv\Scripts\python.exe" -m pip install torch --index-url https://download.pytorch.org/whl/cu130 || goto failed
-".venv\Scripts\python.exe" -m pip install "comfy-kitchen>=0.2.40" safetensors numpy packaging || goto failed
+".venv\Scripts\python.exe" -m pip install "comfy-kitchen>=0.2.40" "safetensors>=0.8.0" numpy packaging || goto failed
 ".venv\Scripts\python.exe" -m pip check || goto failed
 ".venv\Scripts\python.exe" -B -s -c "from probe_runtime import probe; r=probe('native',''); print(r); raise SystemExit(not (r.get('native') and r.get('cuda') and r.get('low') and r.get('fp8')))" || goto failed
 echo Ready. Choose No ComfyUI and .venv\Scripts\python.exe in Environment.

@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from settings import ROOT,MODELS
 from portable_paths import EDITION, PYTHON, DATA
-from devices import discover as gpu_list,execution,needs_cal,MIN_ADVANCED_MIB
+from devices import discover as gpu_list,execution,needs_cal,MIN_ADVANCED_MIB,MIN_SIMPLE_MIB
 
 def clean(value):
     return str(value or '').strip().strip('"').strip()
@@ -244,7 +244,8 @@ def bundled_probe(reuse):
            site/'torch/version.py',site/'torch/lib/torch_cpu.dll',site/'numpy/__init__.py',
            site/'packaging/__init__.py',site/'comfy_kitchen/__init__.py',
            site/'safetensors/_safetensors_rust.pyd']
-    if EDITION=='NVIDIA':files.append(site/'torch/lib/torch_cuda.dll')
+    if EDITION in ('Portable','NVIDIA'):
+        files.extend([site/'torch/lib/torch_cuda.dll',PYTHON.parent/'vcruntime140_threads.dll'])
     try:
         key=hashlib.sha256((EDITION+os.environ.get('COMPUTERNAME','')+sys.version).encode())
         for file in files:
@@ -286,6 +287,10 @@ def diagnose(values, *, reuse=False):
             cpu=secondary.result() if secondary else {}
     if ct:ct['ctq_base']=cpu.get('base',ct['ctq_python'])
     cards=[] if EDITION=='CPU' else gpu_list()
+    # Honor a fixed GPU on its own PC. On another PC restore Auto for this session only.
+    if EDITION and reuse and cfg['gpu'] not in ('auto','cpu') and not any(
+            cfg['gpu'] in (g['uuid'],str(g['index'])) for g in cards):
+        cfg=dict(cfg,gpu='auto')
     pdh=False
     if cards and cfg['gpu']!='cpu':
         try:
@@ -310,6 +315,11 @@ def diagnose(values, *, reuse=False):
         if driver.isdigit() and int(driver)<580:
             cuda=False
             runtime['error']='CUDA 13 requires a newer NVIDIA driver / NVIDIA ドライバーを更新してください'
+    capability=selected.get('capability') if selected else None
+    if cuda and capability is not None and capability<7.5 and str(versions.get('cuda','')).startswith('13.'):
+        cuda=False
+    if cuda and cfg['gpu']=='auto' and selected['total']<MIN_SIMPLE_MIB:
+        cuda=False
     low_memory=bool(cuda and selected['total']<MIN_ADVANCED_MIB)
     common=bool(basic and runtime.get('int8') and flags['moss'] and flags['int8'] and runtime.get('images'))
     native=False
@@ -322,7 +332,7 @@ def diagnose(values, *, reuse=False):
         except (ValueError,OSError) as exc:
             runtime['error']=str(exc)
     formats=dict(fp8=bool(basic and runtime.get('fp8')),int8=bool(basic and runtime.get('int8')))
-    formats['hq']=formats['quality']=common and cuda and not low_memory
+    formats['hq']=formats['quality']=common and cuda and not low_memory and (capability is None or capability>=8)
     formats['balanced']=bool(formats['hq'] and runtime.get('low') and (native or flags['w6']))
     formats['compact']=bool(formats['balanced'] and (native or flags['w4']))
     return dict(config=cfg,features=flags,versions=versions,cached=runtime.get('cached',False),python=basic,cuda=cuda,low_memory=low_memory,

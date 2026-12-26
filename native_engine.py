@@ -11,6 +11,7 @@ import comfy_kitchen as ck
 from safetensors import safe_open
 
 from baseline import inspect
+from codec import open_weights
 from calibration import collect
 from settings import CAL, EMBEDDINGS, check_embeddings
 
@@ -186,8 +187,8 @@ def calibrate(c, cond, progress, *, rank):
     prefix = inspect(c['source'])
     with t.device('meta'):
         net = Network()
-    with safe_open(c['source'], framework='pt') as f:
-        # Map one tensor at a time, without allocating a second model on CPU or GPU.
+    with open_weights(c['source']) as f:
+        # Read one tensor at a time, without allocating a second model on CPU or GPU.
         state = {k:f.get_tensor(prefix+k).to(device='cuda', dtype=t.bfloat16) for k in net.state_dict()}
         net.load_state_dict(state, assign=True)
     return collect(net, net, cond, c, progress, rank, trajectory, modulate)

@@ -7,9 +7,10 @@ ZIP 全体を短い書き込み可能なパスに展開し、MOSS Image Quantize
 Python、ComfyUI、ctq のインストールは不要です。初回診断中も画面を操作できます。
 MOSS-Image 専用です。Base、SFT または互換マージの BF16 ファイルを別途ご用意ください。
 
-CPU 版は FP8 と通常の INT8 に対応。NVIDIA 版で全6形式を使うには CUDA 13.0 対応
-ドライバーと BF16 対応 GPU が必要です。標準の校正には空き VRAM が最低 11,500 MiB
-必要です。目安は VRAM 16 GB、システムメモリ 32 GB です。
+起動時に処理環境を自動判定します。CPU では通常の INT8 と FP8 を使えます。
+全6形式には CUDA 13.0 対応ドライバーと BF16 対応 NVIDIA GPU が必要です。
+標準のキャリブレーションには空き VRAM が最低 11,500 MiB 必要です。
+目安は VRAM 16 GB、システムメモリ 32 GB です。
 標準の保存先は output です。USB の場合、大きなファイルに対応した NTFS または
 exFAT を使用してください。別の保存先を選ぶと記憶し、見つからないときは output に戻ります。
 保存中はファイルごとの書き込み済み容量、転送速度、残り時間の目安が表示されます。
@@ -22,8 +23,8 @@ Extract the entire ZIP to a short writable path and open MOSS Image Quantizer.ex
 If the browser does not open, run Launch.cmd and open the displayed local URL.
 Python and the built-in prompts are included. ComfyUI and ctq are optional.
 Select a MOSS-Image Base, SFT or compatible merged BF16 checkpoint. No weights are included.
-CPU supports FP8 and standard INT8. All six formats require the NVIDIA edition, a CUDA 13.0
-compatible driver and a BF16-capable GPU. Allow at least 11,500 MiB free VRAM for standard
+The app detects your device at startup. CPU supports standard INT8 and FP8.
+All six formats require a CUDA 13.0 compatible driver and a BF16-capable NVIDIA GPU. Allow at least 11,500 MiB free VRAM for standard
 calibration. Suggested configuration for calibration is 16 GB VRAM and 32 GB system RAM.
 The app remembers an existing destination and falls back to output if it goes missing.
 During a save, check the bytes written, write speed and estimated time left for the current file.

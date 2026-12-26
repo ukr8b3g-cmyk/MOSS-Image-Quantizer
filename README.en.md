@@ -8,21 +8,29 @@ Convert MOSS-Image BF16 checkpoints on Windows, including compatible merges. Wit
 
 ## MOSS Image Quantizer Portable
 
-| Windows x64 · v1.0.1 | ZIP download | Extracted | Supported formats |
-|---|---:|---:|---|
-| **[NVIDIA Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | All six, including INT8 HQ and Balanced |
-| **[CPU Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | Standard INT8 and FP8 |
+**[Download Portable v1.1.0 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.1.0)
 
-[Release notes and SHA-256 files](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.1) · [Source ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Build instructions](portable/BUILD.md)
+One ZIP works on both CPU and NVIDIA PCs. Extract the entire archive (3.33 GB). Python and PyTorch are included. [Build from source](portable/BUILD.md) · [Source ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip)
 
-Choose **one** ZIP. The `app` folder is about 2.63 MB, including 2.34 MB of built-in prompt data. Most of the package is Python, PyTorch and supporting libraries. Model weights are separate. Sizes use decimal MB and GB.
+At startup, **Auto** checks the available hardware. A compatible NVIDIA GPU enables all six formats and selects **INT8 HQ** on first use. If CUDA is unavailable, Auto uses the CPU with **INT8** selected by default and **FP8** also available. A GPU with insufficient VRAM or no BF16 support may also be limited to these two formats. Both CPU formats work without an NVIDIA driver. You can explicitly choose CPU in **Environment**. If you move to another PC and your selected GPU is missing, the app uses Auto for that session.
+
+**Upgrading from a separate CPU or NVIDIA build?** Close the app, extract to a new folder and bring over only `data`, `models` and `output`. Keep the new `runtime` folder intact.
+
+The `app` folder is about 2.63 MB, including 2.34 MB of built-in prompt data. Most of the package is Python, PyTorch and supporting libraries. Model weights are separate. Sizes use decimal MB and GB.
 
 1. Extract the entire ZIP to a short, writable path. Open **`MOSS Image Quantizer.exe`**. Choose **English** in the top right. The app checks its environment in the background. If the browser stays closed, run `Launch.cmd` and open the local URL it prints.
 2. Under **Input model → Browse**, select a [MOSS-Image Base or SFT BF16 checkpoint](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) or a compatible merge. The file can stay where it is. Files in `models` also appear as suggestions.
 3. Select a format and check **Destination**. The default is `output` beside the launcher. The app remembers an existing folder as soon as you choose it or confirm its path. If it is missing next time, the app returns to `output`.
 4. Check the file name and free space under **Output summary**, then select **Convert**. The app keeps the original and refuses to overwrite an existing file.
 
-![NVIDIA Portable with a Base model, INT8 HQ and the default output folder](docs/ui/portable-en.png)
+![Portable on an NVIDIA GPU with a Base model, INT8 HQ and the default output folder](docs/ui/portable-en.png)
+
+<details>
+<summary>See the CPU screen with standard INT8 and FP8</summary>
+
+![See the CPU screen with standard INT8 and FP8](docs/ui/cpu-en.png)
+
+</details>
 
 *Example screen using sample paths, storage and GPU readings. See [benchmarks](README.md#benchmarks) for measured results.*
 
@@ -30,11 +38,11 @@ Choose **one** ZIP. The `app` folder is about 2.63 MB, including 2.34 MB of buil
 
 **Hardware.** For the four calibration formats, we recommend a BF16-capable NVIDIA GPU with 16 GB VRAM, a CUDA 13.0 compatible driver and 32 GB system RAM. Default calibration checks for at least 11,500 MiB of free VRAM. Allow 4.14–5.81 GB per output in addition to the input and application.
 
-Keep `data`, `models` and `output` when upgrading.
-
 On the same PC, a successful bundled library check is reused for up to 24 hours if the monitored files are unchanged. **Check and save again** runs a fresh check. Devices and built-in prompt data are checked on each launch.
 
 For custom prompts only, open Environment and select **Scan again** or **Choose manually** to select an external ComfyUI installation with its own Python. This leaves the portable runtime unchanged.
+
+![Portable diagnostics with Auto selected and all six formats available](docs/ui/environment-en.png)
 
 ## Getting started
 
@@ -52,9 +60,7 @@ Extract the ZIP to a writable folder. You need Windows, Python 3.10 or later and
 4. Select **Check and save**, confirm your format is listed, then select **Done**. The gear button reopens settings. Diagnostics do not install or update packages.
 5. Select a [Base or SFT BF16 checkpoint](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) or a compatible merge. Choose [formats and a destination](#formats-and-output). You can select files in place without copying them or creating symbolic links. Check **Output summary** and select **Convert**.
 
-![Diagnostics with all six formats enabled using the built-in engine and an example worker Python path](docs/ui/environment-en.png)
-
-The example shows the dialog after a successful check. For custom prompts, select a [MOSS-capable ComfyUI installation](#if-your-comfyui-installation-is-missing), its Python and Qwen3.5-9B. ComfyUI Portable's `python_embeded\python.exe` can also launch the app.
+For custom prompts, select a [MOSS-capable ComfyUI installation](#if-your-comfyui-installation-is-missing), its Python and Qwen3.5-9B. ComfyUI Portable's `python_embeded\python.exe` can also launch the app.
 
 Run `launcher\CreateShortcut.cmd` to create an icon in the project folder. Recreate the shortcut after moving the folder. You can drop a checkpoint onto the shortcut and use the power button in the top right to exit.
 
@@ -77,7 +83,7 @@ If the app has stopped, run `Launch.cmd` and use the newly opened tab. Confirm t
 
 ### All formats without ComfyUI
 
-Choose an existing Python that meets the requirements below or run `Setup-Standalone.cmd` before launching. The optional setup needs the Windows Python launcher (`py`) and an NVIDIA driver compatible with CUDA 13.0. Confirm with **Y** to download several GB into a new project-local `.venv`. Setup installs CUDA 13.0 PyTorch, comfy-kitchen 0.2.40 or later, safetensors, NumPy, packaging and their dependencies. An existing folder is left untouched. Select `.venv\Scripts\python.exe` as the worker.
+Choose an existing Python that meets the requirements below or run `Setup-Standalone.cmd` before launching. The optional setup needs the Windows Python launcher (`py`) and an NVIDIA driver compatible with CUDA 13.0. Confirm with **Y** to download several GB into a new project-local `.venv`. Setup installs CUDA 13.0 PyTorch, comfy-kitchen 0.2.40 or later, safetensors 0.8.0 or later, NumPy, packaging and their dependencies. An existing folder is left untouched. Select `.venv\Scripts\python.exe` as the worker.
 
 `assets/calibration.safetensors` (2.34 MB) contains Qwen3.5-9B INT8 ConvRot embeddings of the four built-in prompts and an empty string. It contains no model weights. The worker measures activations on each input checkpoint. If a preset contains custom text, select **Calibration and advanced settings → Restore four built-in prompts**.
 
@@ -100,9 +106,9 @@ Use **No ComfyUI (built-in prompts)** with a Python environment containing the p
 | Task | What you need |
 |---|---|
 | Launch, history and model analysis | Windows, Python 3.10+ and a browser |
-| FP8 export | PyTorch with E4M3FN support, NumPy and safetensors. CPU supported |
-| Standard INT8 export | PyTorch, safetensors, NumPy, packaging and comfy-kitchen with row-wise INT8 and ConvRot. CPU supported |
-| INT8 HQ and Quality | NVIDIA GPU, CUDA PyTorch with BF16 and RMSNorm, safetensors, NumPy, packaging and comfy-kitchen with ConvRot, RMS AdaLN and split-half RoPE |
+| FP8 export | PyTorch with E4M3FN support, NumPy and safetensors 0.8.0 or later. CPU supported |
+| Standard INT8 export | PyTorch, safetensors 0.8.0 or later, NumPy, packaging and comfy-kitchen with row-wise INT8 and ConvRot. CPU supported |
+| INT8 HQ and Quality | NVIDIA GPU, CUDA PyTorch with BF16 and RMSNorm, safetensors 0.8.0 or later, NumPy, packaging and comfy-kitchen with ConvRot, RMS AdaLN and split-half RoPE |
 | Balanced and Compact | HQ requirements plus W6A8 support in comfy-kitchen. Compact also requires W4A8 |
 | Custom calibration prompts | Also requires MOSS-capable ComfyUI with the selected formats, Pillow and [Qwen3.5-9B](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders) |
 
@@ -114,7 +120,9 @@ Source edition startup overrides are `MOSS_APP_PYTHON`, `MOSS_COMFY`, `MOSS_PYTH
 
 ## Formats and output
 
-**Save progress on Windows (v1.0.1).** The lower bar tracks the current file. **Written**, **Write speed** and **File ETA** use the worker’s write counter and recent throughput. Estimates can change as the drive cache fills. Wait for **Complete** before closing the app. See the [USB conversion test](README.md#gpu-conversion-from-a-usb-drive) for measured times.
+**Save progress on Windows.** The lower bar tracks the current file. **Written**, **Write speed** and **File ETA** use the worker’s write counter and recent throughput. Estimates can change as the drive cache fills. Wait for **Complete** before closing the app. See the [USB conversion test](README.md#usb-conversion-test) for measured times.
+
+![Example save progress. The lower bar tracks this file](docs/ui/save-en.png)
 
 | Format | Projection allocation | Estimated size |
 |---|---|---:|
@@ -132,6 +140,8 @@ The default destination is `output`. Existing files are never overwritten. Multi
 ### Balanced layer protection
 
 Only **W6A8 Balanced** shows these controls. They select the 12 attention outputs kept in BF16. The input file, output prefix and other formats stay unchanged.
+
+[Built-in prompts and calibration settings](docs/ui/convert-en.png) · [Automatic Balanced layer protection](docs/ui/balanced-en.png)
 
 ![Manual SFT layer protection in the light theme](docs/ui/protection-en.png)
 

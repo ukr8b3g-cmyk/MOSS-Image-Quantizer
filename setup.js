@@ -170,14 +170,24 @@ function availability(){
   const desc=label.querySelector('small')
   const reason=k==='fp8'?'PyTorch を確認してください|Check PyTorch':
    k==='int8'?'comfy-kitchen を確認してください|Check comfy-kitchen':
-   state.portable==='CPU'?'NVIDIA 版で利用できます|Available in the NVIDIA edition':
    !d?.config.comfy&&!d?.native?'同梱データと comfy-kitchen を確認|Check bundled data and comfy-kitchen':
    d?.config.comfy&&!d.features.moss?'MOSS 対応の ComfyUI が必要です|Requires MOSS support':
    !d?.cuda?'CUDA が必要です|Requires CUDA':
    d?.low_memory?'VRAM 容量が不足しています|Insufficient VRAM':
+   d?.native&&!d.formats.hq?'BF16 対応の NVIDIA GPU が必要です|Requires a BF16-capable NVIDIA GPU':
    d?.native?'comfy-kitchen を確認|Check comfy-kitchen':'ComfyUI と comfy-kitchen を確認|Check ComfyUI and comfy-kitchen'
   desc.textContent=tr(limited?reason:kinds[k][1])
  }
+}
+// A portable folder may contain selections from a different computer.
+function restoreFormats(formats){
+ const modes=selected()
+ if(!modes.some(k=>!formats[k]))return
+ const keep=modes.filter(k=>formats[k])
+ const fallback=['int8','fp8'].find(k=>formats[k])
+ if(!keep.length&&!fallback)return
+ for(const k of modes)$(k).checked=!!formats[k]
+ if(!keep.length)$(fallback).checked=true
 }
 async function checkEnvironment(saved){
  if(probing)return
@@ -198,10 +208,7 @@ async function checkEnvironment(saved){
   if(envReport.python){
    const current=$('te').value,encoders=result.suggestions.te
    if(encoders.length&&(!current||(!saved&&current===before.te[0]&&!encoders.includes(current))))$('te').value=encoders[0]
-   if((first||!saved||state.portable)&&!envReport.formats.hq&&selected().join()==='hq'){
-    const fallback=['int8','fp8'].find(k=>envReport.formats[k])
-    if(fallback){$('hq').checked=false;$(fallback).checked=true}
-   }
+   if(first||!saved||state.portable)restoreFormats(envReport.formats)
   }
   fillEnvironment(result.environment,args.model_root||result.model_root)
   updateSources();showDiagnosis();drawGpu(last.gpu)

@@ -15,6 +15,10 @@ def probe(mode,directory):
     try:
         import torch
         import safetensors.torch
+        if sys.platform=='win32':
+            import inspect
+            if 'backend' not in inspect.signature(safetensors.safe_open).parameters:
+                raise RuntimeError('Update safetensors / safetensors を更新してください (>=0.8.0)')
         r.update(torch=True,safetensors=True,cuda=bool(torch.version.cuda),fp8=hasattr(torch,'float8_e4m3fn'))
         r['versions'].update(torch=str(torch.__version__),cuda=torch.version.cuda,safetensors=metadata.version('safetensors'))
     except Exception as exc:

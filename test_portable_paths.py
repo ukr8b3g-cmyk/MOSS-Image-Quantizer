@@ -92,6 +92,53 @@ class PortableTests(unittest.TestCase):
             self.assertIn('error',environment.bundled_probe(True))
             self.assertEqual(check.call_count,4)
 
+    def test_package_fails_before_probe_if_threads_dll_missing(self):
+        from portable import package
+        runtime=self.home/'runtime'
+        runtime.mkdir()
+        for name in ('vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll',
+                     'msvcp140_atomic_wait.dll','concrt140.dll'):
+            (runtime/name).touch()
+        with patch.object(package.subprocess,'check_output',side_effect=AssertionError):
+            self.assertRaisesRegex(FileNotFoundError,'vcruntime140_threads',package.check,self.home)
+
+    def test_auto_prefers_supported_calibration_card(self):
+        response=(b'0,GPU-old,Old,24576,22000,0,43,590.1,7.5\n'
+                  b'1,GPU-new,New,16384,12123,0,44,590.1,8.9\n')
+        with patch('devices.subprocess.check_output',return_value=response):
+            cards=devices.query()
+        self.assertEqual(devices.select(cards,'auto')['uuid'],'GPU-new')
+        self.assertEqual(devices.select(cards,'GPU-old')['capability'],7.5)
+
+    def test_unified_startup(self):
+        import sys
+        from settings import conversion
+        from test_support import CARD
+        runtime=dict(native=True,torch=True,python=True,safetensors=True,low=True,
+                     cuda=True,fp8=True,int8=True,versions={'cuda':'13.0'})
+        with patch.multiple(environment,EDITION='Portable',PYTHON=Path(sys.executable)), \
+             patch.object(environment,'bundled_probe',side_effect=lambda *_:runtime.copy()), \
+             patch.object(environment,'gpu_list') as cards,patch('guard.Monitor'):
+            cfg,_=environment.initial()
+            self.assertEqual(cfg['gpu'],'auto')
+            for card,device,hq in [(None,'cpu',False),(dict(CARD,driver='577.1'),'cpu',False),
+                                   (dict(CARD,total=2048),'cpu',False),(dict(CARD,total=8192),'cuda',False),
+                                   (dict(CARD,capability=7.5),'cuda',False),(dict(CARD,capability=8.9),'cuda',True)]:
+                with self.subTest(card=card):
+                    cards.return_value=[card] if card else []
+                    d=environment.diagnose(cfg,reuse=True)
+                    self.assertEqual(sum(d['formats'].values()),6 if hq else 2)
+                    for mode in ('int8','fp8'):
+                        self.assertEqual(environment.require(conversion({'modes':[mode]}),{},d)['device'],device)
+                    if not hq:
+                        self.assertRaises(ValueError,environment.require,conversion({'modes':['hq']}),{},d)
+            cards.return_value=[]
+            saved=dict(cfg,gpu='GPU-old')
+            self.assertEqual(environment.diagnose(saved,reuse=True)['config']['gpu'],'auto')
+            self.assertEqual(saved['gpu'],'GPU-old')
+            cards.return_value=[CARD]
+            self.assertFalse(environment.diagnose(dict(cfg,gpu='cpu'),reuse=True)['cuda'])
+
     def test_portable_defaults_ignore_other_installations(self):
         with patch.object(environment, 'EDITION', 'CPU'), \
              patch.object(environment, 'candidates', side_effect=AssertionError), \

@@ -8,7 +8,7 @@ MIN_ADVANCED_MIB=11500
 MIN_SIMPLE_MIB=2200
 
 def query(device=None):
-    args=['nvidia-smi','--query-gpu=index,uuid,name,memory.total,memory.free,utilization.gpu,temperature.gpu,driver_version',
+    args=['nvidia-smi','--query-gpu=index,uuid,name,memory.total,memory.free,utilization.gpu,temperature.gpu,driver_version,compute_cap',
           '--format=csv,noheader,nounits']
     if device is not None:args+=['-i',str(device)]
     lines=subprocess.check_output(args,stderr=subprocess.DEVNULL,timeout=6,
@@ -16,10 +16,11 @@ def query(device=None):
     result=[]
     for row in csv.reader(lines.splitlines(),skipinitialspace=True):
         if not row:continue
-        index,uid,name,total,free,pct,temp,driver=(x.strip() for x in row)
+        index,uid,name,total,free,pct,temp,driver,capability=(x.strip() for x in row)
         if not (total.isdigit() and free.isdigit() and pct.isdigit()):continue
         result.append(dict(index=int(index),uuid=uid,name=name,total=int(total),free=int(free),
-                           used=int(total)-int(free),percent=int(pct),temp=int(temp) if temp.isdigit() else None,driver=driver))
+                           used=int(total)-int(free),percent=int(pct),temp=int(temp) if temp.isdigit() else None,driver=driver,
+                           capability=float(capability) if capability.replace('.', '', 1).isdigit() else None))
     return result
 
 def discover():
@@ -38,7 +39,8 @@ def select(cards,choice):
         for g in cards:
             if choice in (str(g['index']),g['uuid']):return g
         raise ValueError('Selected GPU unavailable / 選択した GPU がありません。環境設定で選び直してください')
-    return max(cards,key=lambda g:(g['total'],g['free'],-g['index']),default=None)
+    return max(cards,key=lambda g:(g['total']>=MIN_ADVANCED_MIB and (g.get('capability') or 0)>=8,
+                                  g['total'],g['free'],-g['index']),default=None)
 
 def needs_cal(c):
     return not c['reuse'] and bool(set(c['modes'])-{'fp8','int8'})

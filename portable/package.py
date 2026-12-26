@@ -1,4 +1,4 @@
-"""Assemble the two prebuilt Windows runtimes. Only ship explicitly selected files."""
+"""Assemble one Windows runtime for both CPU and CUDA. Only ship explicitly selected files."""
 import argparse
 import hashlib
 import json
@@ -17,14 +17,14 @@ probe_runtime.py proof.py report.py settings.py tracking.py worker.py index.html
 setup.js style.css ui.js assets/calibration.safetensors assets/moss.ico assets/moss.svg""".split()
 
 
-def assemble(edition):
-    base = DIST / ('MOSS-Image-Quantizer-' + edition)
+def assemble():
+    base = DIST / 'MOSS-Image-Quantizer-Portable'
     app = base / 'app'
     for folder in ('app/assets', 'models', 'output', 'data'):
         (base / folder).mkdir(parents=True, exist_ok=True)
     for name in FILES:
         shutil.copyfile(ROOT / name, app / name)
-    (app / 'portable.txt').write_text(edition, encoding='ascii')
+    (app / 'portable.txt').write_text('Portable', encoding='ascii')
     shutil.copyfile(DIST / 'launcher.exe', base / 'MOSS Image Quantizer.exe')
     shutil.copyfile(HERE / 'Launch.cmd', base / 'Launch.cmd')
     shutil.copyfile(HERE / 'README.txt', base / 'README.txt')
@@ -32,15 +32,20 @@ def assemble(edition):
     return base
 
 
-def check(base, edition):
+def check(base):
+    # Import tests alone can silently use the build PC's installed VC runtime.
+    for name in ('vcruntime140.dll', 'vcruntime140_1.dll', 'vcruntime140_threads.dll',
+                 'msvcp140.dll', 'msvcp140_atomic_wait.dll', 'concrt140.dll'):
+        if not (base / 'runtime' / name).is_file():
+            raise FileNotFoundError('Missing bundled runtime file: ' + name)
     env = dict(os.environ, CUDA_VISIBLE_DEVICES='-1', PYTHONPATH='', PYTHONHOME='')
     result = subprocess.check_output([base / 'runtime/python.exe', '-X', 'utf8', '-B', '-s',
                                       base / 'app/probe_runtime.py', 'native', ''],
                                      env=env, cwd=base, text=True, encoding='utf8', timeout=180)
     probe = json.loads(result.rsplit('MOSS_PROBE=', 1)[1])
-    print(edition, probe, flush=True)
+    print(base.name, probe, flush=True)
     if (probe.get('error') or not all(probe.get(k) for k in ('fp8', 'int8', 'native', 'low'))
-            or probe.get('cuda') != (edition == 'NVIDIA') or probe.get('cuda_initialized')):
+            or not probe.get('cuda') or probe.get('cuda_initialized')):
         raise RuntimeError('Check the portable runtime')
 
 
@@ -75,11 +80,9 @@ def archive(base):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--edition', choices=['CPU', 'NVIDIA'])
     parser.add_argument('--zip', action='store_true')
     args = parser.parse_args()
-    for edition in ([args.edition] if args.edition else ['CPU', 'NVIDIA']):
-        package = assemble(edition)
-        check(package, edition)
-        if args.zip:
-            archive(package)
+    package = assemble()
+    check(package)
+    if args.zip:
+        archive(package)

@@ -10,3 +10,5 @@ safetensors==0.8.0
 setuptools==84.2.1
 sympy==1.14.0
 typing-extensions==4.16.0
+torch @ https://download-r2.pytorch.org/whl/cu130/torch-2.14.1%2Bcu130-cp313-cp313-win_amd64.whl#sha256=f064c797bb497daf2b2b5e32b6d794abef087e3f24e758e6c6f8010bd2698319
+comfy-kitchen==0.2.40

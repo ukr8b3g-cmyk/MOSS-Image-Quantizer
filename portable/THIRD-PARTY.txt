@@ -10,7 +10,7 @@ The Microsoft Visual C++ runtime files are included for use with this
 application. They remain subject to the applicable Microsoft terms.
 https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
 
-The NVIDIA edition includes NVIDIA libraries supplied with PyTorch for use
+The portable package includes NVIDIA libraries supplied with PyTorch for use
 with this application. NVIDIA retains its rights in these components.
 Use is subject to the applicable NVIDIA license agreements and restrictions.
 No separate right to extract, reverse engineer or redistribute the NVIDIA

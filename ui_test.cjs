@@ -32,6 +32,34 @@ server.stderr.pipe(process.stderr)
  assert.ok(await empty.locator('#analysisDrop').isVisible())
  assert.ok(await empty.locator('#notice').isHidden())
  await empty.close()
+ // Simulate moving the portable folder from a CUDA PC with saved HQ modes.
+ const portable=await b.newPage()
+ portable.on('pageerror',e=>errors.push(e.message))
+ let savedModes=['balanced','quality']
+ await portable.route('**/init',async route=>{
+  const data=await (await route.fetch()).json()
+  Object.assign(data,{portable:'Portable',firstSetup:false,diagnosis:null})
+  data.config.modes=savedModes
+  await route.fulfill({json:data})
+ })
+ await portable.route('**/environment',async route=>{
+  const data=await (await route.fetch({url:url+'/init'})).json()
+  data.environment.gpu='auto'
+  data.diagnosis={config:data.environment,devices:[],errors:[],versions:{},features:{},python:true,cuda:false,
+   formats:{fp8:true,int8:true,balanced:false,compact:false,hq:false,quality:false}}
+  await route.fulfill({json:data})
+ })
+ await portable.goto(url)
+ await portable.waitForFunction(()=>document.querySelector('#int8').checked&&document.querySelector('#compact').disabled)
+ assert.equal(await portable.locator('#gpuName').innerText(),'CPU')
+ assert.equal(await portable.locator('.brand h1 small').innerText(),'Portable')
+ assert.equal(await portable.locator('#balanced').isChecked(),false)
+ savedModes=['fp8','hq']
+ await portable.reload()
+ await portable.waitForFunction(()=>document.querySelector('#hq').disabled)
+ assert.equal(await portable.locator('#fp8').isChecked(),true)
+ assert.equal(await portable.locator('#int8').isChecked(),false)
+ await portable.close()
  await tab.goto(url)
  await $('#environment[open]').waitFor()
  await screen('setup')

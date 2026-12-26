@@ -7,7 +7,7 @@ from settings import defaults,paths,validate,MODELS
 from baseline import inspect,header,verify_control,verify_source
 from layouts import mode_for
 try:
-    from codec import encode,rotate,gptq,t
+    from codec import encode,rotate,gptq,t,open_weights
     from comfy_kitchen.backends.eager import w4a8_int8 as low
     from safetensors import safe_open
 except ImportError:
@@ -27,6 +27,57 @@ class Test(unittest.TestCase):
                 balanced={'hq':114,'bf16':12,'w6':42},compact={'hq':84,'w4':42,'w6':42}).items():
             got=Counter(mode_for(mode,i,k,range(12)) for i in range(42) for k in ('o','ffn_up_gate','qkv','ffn_down'))
             self.assertEqual(got,expected)
+
+    @unittest.skipUnless(t,'Needs PyTorch, safetensors and comfy-kitchen')
+    def test_windows_tensor_reader(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from safetensors.torch import save_file
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'sample.safetensors'
+            src=t.arange(512,dtype=t.bfloat16).view(2,256)
+            save_file({'weight':src},str(path))
+            with patch('codec.safe_open',wraps=safe_open) as reader:
+                with open_weights(path) as f:
+                    restored=f.get_tensor('weight')
+                if os.name=='nt':
+                    self.assertEqual(reader.call_args.kwargs['backend'],'pread')
+            self.assertTrue(t.equal(restored,src))
+
+    @unittest.skipUnless(t,'Needs PyTorch, safetensors and comfy-kitchen')
+    def test_multi_export_releases_each_output_before_reopen(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import codec
+        from safetensors.torch import save_file
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp)
+            src=folder/'model.safetensors'
+            w=t.arange(256,dtype=t.bfloat16).view(1,256)
+            save_file({'layers.0.proj.o.weight':w,'other':t.ones(2)},str(src))
+            outputs={mode:folder/(mode+'.safetensors') for mode in ('int8','fp8')}
+            stores=[]
+            def write(data,path,metadata):
+                save_file(data,path,metadata=metadata)
+                stores.append(data)
+            def reopen(path):
+                if Path(path)!=src:
+                    self.assertFalse(stores[-1], 'Output still resident at verification')
+                return open_weights(path)
+            with patch.object(codec,'inspect',return_value=''), \
+                 patch.object(codec,'save_file',side_effect=write), \
+                 patch.object(codec,'open_weights',side_effect=reopen):
+                codec.export({'source':str(src)},outputs,{},[],lambda *args:None,device='cpu')
+            self.assertEqual(len(stores),2)
+            for mode,file in outputs.items():
+                with open_weights(file) as f:
+                    self.assertEqual(f.metadata()['preset'],mode)
+                    self.assertTrue(t.equal(f.get_tensor('other'),t.ones(2)))
+                    expected=encode(w,mode,None,{})['weight']
+                    self.assertTrue(t.equal(f.get_tensor('layers.0.proj.o.weight').float(),expected.float()))
 
     @unittest.skipUnless(t,'Needs PyTorch, safetensors and comfy-kitchen')
     def test_gptq(self):

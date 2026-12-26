@@ -273,7 +273,7 @@ function goLabel(){
 function drawGpu(g){
  const cpu=state.environment.gpu==='cpu'
  const automatic=state.environment.gpu==='auto'&&state.diagnosis?.python&&!state.diagnosis.cuda
- if(!g&&(cpu||automatic)){
+ if(cpu||automatic){
   put('gpuName','CPU')
   put('gpuStats',tr(cpu?'FP8・INT8 の変換保存|FP8 and INT8 export':'CUDA を利用できないため、FP8・INT8 は CPU で保存できます。|CUDA unavailable. CPU export supports FP8 and INT8.'))
   return
@@ -515,13 +515,14 @@ async function setup(){
  for(const x of all('#connection [data-t]'))x.textContent=tr(x.dataset.t)
  state=await api('init')
  if(state.portable){
-  document.title+=' Portable · '+state.portable
-  document.querySelector('.brand h1').append(el('small','Portable · '+state.portable))
+  document.title+=' Portable'
+  document.querySelector('.brand h1').append(el('small','Portable'))
  }
  keepOpen()
  theme=state.config.theme==='light'?'light':'dark'
  $('lang').value=state.config.lang
  configurePaths();setupFields();apply(state.config)
+ if(state.portable&&state.diagnosis?.python)restoreFormats(state.diagnosis.formats)
  $('notify').checked=!!state.notify
  $('notify').onchange=guard(async()=>{
   if($('notify').checked&&(!window.Notification||await Notification.requestPermission()!=='granted')){

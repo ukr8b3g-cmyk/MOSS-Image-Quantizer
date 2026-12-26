@@ -99,7 +99,7 @@ def configure(data):
                 prefs.update(environment=cfg,model_root=folder)
                 persist()
                 first_setup=False
-            envcfg=cfg
+            envcfg=checked['config']
             diagnosis=checked
             models=found
             return init()

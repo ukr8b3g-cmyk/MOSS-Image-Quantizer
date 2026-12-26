@@ -8,21 +8,29 @@ Windows で MOSS-Image の BF16 モデルを小さなファイルに変換しま
 
 ## MOSS Image Quantizer Portable の使い方
 
-| Windows x64 向け v1.0.1 | ZIP 容量 | 展開後 | 使える形式 |
-|---|---:|---:|---|
-| **[NVIDIA 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | INT8 HQ、Balanced を含む全6形式 |
-| **[CPU 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | 通常の INT8 と FP8 |
+**[Windows x64 統合版 v1.1.0 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.1.0)
 
-[リリースノートと SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.1) · [ソース版 ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [ポータブル版の作成方法](portable/BUILD.md)
+CPU でも NVIDIA GPU でも同じ ZIP を使います。展開後は約 3.33 GB で、Python と PyTorch を同梱しています。[ポータブル版の作成方法](portable/BUILD.md) · [ソース版 ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip)
 
-ダウンロードは**どちらか1つ**で十分です。アプリ本体の `app` フォルダーは、標準プロンプトのデータ約 2.34 MB を含めて約 2.63 MB です。パッケージの大部分は同梱の Python や PyTorch などが占めています。モデルは別途ご用意ください。表の容量は十進表記です。
+初期設定の **自動** では、起動時に使えるデバイスを調べます。対応 NVIDIA GPU があれば全6形式が使え、初回は **INT8 HQ** が選ばれます。CUDA が使えない場合は CPU に切り替わり、初回は **通常の INT8** が選ばれます。**FP8** も使えます。GPU があっても、VRAM 容量や BF16 対応状況によってはこの2形式に限られます。CPU での変換に NVIDIA ドライバーは不要です。歯車の「実行環境」から CPU に固定することもできます。別の PC で前回指定した GPU が見つからない場合は、その起動中だけ自動に戻ります。
+
+**旧 CPU 版・NVIDIA 版からの更新**　アプリを終了し、新しいフォルダーに展開し、以前の `data`、`models`、`output` だけを引き継いでください。`runtime` は新しいものをそのまま使います。
+
+アプリ本体の `app` フォルダーは、標準プロンプトのデータ約 2.34 MB を含めて約 2.63 MB です。パッケージの大部分は同梱の Python や PyTorch などが占めています。モデルは別途ご用意ください。容量は十進表記です。
 
 1. 書き込み可能なフォルダーに ZIP 全体を展開し、**`MOSS Image Quantizer.exe`** を開きます。ブラウザーに量子化画面が開き、環境診断が始まります。画面が開かない場合は `Launch.cmd` を実行し、表示された URL を開いてください。
 2. **入力モデル → 参照** で [MOSS-Image の Base・SFT の BF16 ファイル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) または互換マージモデルを選びます。ファイルは今の場所に置いたままで構いません。`models` に置くと選択候補にも表示されます。
 3. **量子化形式** を選び、**保存先** を確認します。初期設定は起動ファイルの隣の `output` です。別のフォルダーを選ぶか、既存のフォルダーのパスを入力して確定すると、その場で記憶します。次回起動時に見つからなければ `output` に戻ります。
 4. 右側の **出力の確認** でファイル名と空き容量を確かめて、**変換開始** を押します。元のモデルは残り、同名ファイルも上書きしません。
 
-![NVIDIA ポータブル版で Base を選び、INT8 HQ の出力容量と保存先を確認する画面](docs/ui/portable-ja.png)
+![NVIDIA GPU を使用して Base を選び、INT8 HQ の出力容量と保存先を確認する画面](docs/ui/portable-ja.png)
+
+<details>
+<summary>CPU で起動した画面を見る（通常の INT8 と FP8）</summary>
+
+![CPU で起動した画面を見る（通常の INT8 と FP8）](docs/ui/cpu-ja.png)
+
+</details>
 
 *画面のパス、空き容量、GPU の数値は説明用の例です。実測値は[ベンチマーク](README.md#ベンチマーク)に掲載しています。*
 
@@ -30,11 +38,11 @@ Windows で MOSS-Image の BF16 モデルを小さなファイルに変換しま
 
 **必要スペックの目安**　キャリブレーションを使う4形式には、BF16 対応の NVIDIA GPU（VRAM 16 GB）、CUDA 13.0 対応ドライバー、メインメモリ 32 GB を推奨します。標準設定では最低 11,500 MiB の空き VRAM が必要です。入力とアプリのほかに、出力1本あたり約 4.14～5.81 GB の空き容量を見込んでください。
 
-更新するときは、以前の `data`、`models`、`output` を新しい版に引き継ぎます。
-
 同じ PC で主要ファイルに変更がなければ、同梱ライブラリの診断成功後24時間は結果を再利用します。**再診断して保存** を押すと改めて診断します。デバイスと標準プロンプトの同梱データは起動ごとに確認します。
 
 標準設定ならセットアップは不要です。独自プロンプトを使う場合のみ、歯車から「再検出」または「手動で指定」で外部の ComfyUI とその Python を選びます。ポータブル版の同梱環境は変更しません。
+
+![統合版で「自動」を選び、全6形式を使える場合の診断結果](docs/ui/environment-ja.png)
 
 ## 最初の起動
 
@@ -52,9 +60,7 @@ ZIP を書き込み可能なフォルダーに展開します。起動には Win
 4. **診断して保存** で目的の形式が表示されたら **完了** を押します。右上の歯車から再設定できます。診断ではパッケージを追加・更新しません。
 5. [Base・SFT の BF16](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) または互換性のあるマージモデルを選び、[形式と保存先を指定します](#使い方)。ファイルのコピーやシンボリックリンクの作成は不要です。
 
-![内蔵エンジンで全6形式を使える場合の診断結果。処理用 Python のパスは一例です](docs/ui/environment-ja.png)
-
-画面は診断後の例です。独自のプロンプトを使うときは、実行方式で [MOSS 対応の ComfyUI](#comfyui-が候補にないとき) を選び、その Python と Qwen3.5-9B を指定します。起動用には Portable 版の `python_embeded\python.exe` も使えます。
+独自のプロンプトを使うときは、実行方式で [MOSS 対応の ComfyUI](#comfyui-が候補にないとき) を選び、その Python と Qwen3.5-9B を指定します。起動用には Portable 版の `python_embeded\python.exe` も使えます。
 
 `launcher\CreateShortcut.cmd` を実行するとフォルダー内に青い起動アイコンを作成します。移動後は作り直してください。終了は右上の電源ボタンから行えます。処理中の ComfyUI や Forge サーバーに接続する必要はありません。
 
@@ -77,7 +83,7 @@ Set-Location MOSS-Image-Quantizer
 
 ### ComfyUI なしで全形式を使う
 
-すでに下表の条件を満たす Python があれば、そのまま指定できます。新規環境では、Windows の Python ランチャー（`py`）と CUDA 13.0 に対応する NVIDIA ドライバーを用意します。起動前に `Setup-Standalone.cmd` を開き、ダウンロード内容を確認して Y を押すと、プロジェクト内に専用の `.venv` を作成し、CUDA 13.0 版 PyTorch、comfy-kitchen 0.2.40 以降、safetensors、NumPy、packaging とその依存パッケージをインストールします。数 GB の通信が発生します。既存の `.venv` は変更しません。処理用 Python は `.venv\Scripts\python.exe` です。
+すでに下表の条件を満たす Python があれば、そのまま指定できます。新規環境では、Windows の Python ランチャー（`py`）と CUDA 13.0 に対応する NVIDIA ドライバーを用意します。起動前に `Setup-Standalone.cmd` を開き、ダウンロード内容を確認して Y を押すと、プロジェクト内に専用の `.venv` を作成し、CUDA 13.0 版 PyTorch、comfy-kitchen 0.2.40 以降、safetensors 0.8.0 以降、NumPy、packaging とその依存パッケージをインストールします。数 GB の通信が発生します。既存の `.venv` は変更しません。処理用 Python は `.venv\Scripts\python.exe` です。
 
 `assets/calibration.safetensors`（約2.34 MB）は、標準の4文と空の文を Qwen3.5-9B INT8 ConvRot で処理した結果です。モデルの重みは含みません。各モデルの層入力は変換時に測定します。以前のプリセットに独自の文章が残っていたら、**キャリブレーションと詳細設定 → 標準の4件に戻す** を押します。
 
@@ -100,9 +106,9 @@ Set-Location MOSS-Image-Quantizer
 | 操作 | 必要なもの |
 |---|---|
 | 起動・履歴・モデル分析 | Windows、Python 3.10 以降、ブラウザー |
-| FP8 保存 | E4M3FN 対応 PyTorch、safetensors、NumPy。CPU 対応 |
-| 通常の INT8 保存 | PyTorch、safetensors、NumPy、packaging、行単位 INT8 と ConvRot に対応した comfy-kitchen。CPU 対応 |
-| INT8 HQ・Quality | NVIDIA GPU、BF16 と RMSNorm 対応の CUDA 版 PyTorch、safetensors、NumPy、packaging、ConvRot・RMS AdaLN・split-half RoPE 対応の comfy-kitchen |
+| FP8 保存 | E4M3FN 対応 PyTorch、safetensors 0.8.0 以降、NumPy。CPU 対応 |
+| 通常の INT8 保存 | PyTorch、safetensors 0.8.0 以降、NumPy、packaging、行単位 INT8 と ConvRot に対応した comfy-kitchen。CPU 対応 |
+| INT8 HQ・Quality | NVIDIA GPU、BF16 と RMSNorm 対応の CUDA 版 PyTorch、safetensors 0.8.0 以降、NumPy、packaging、ConvRot・RMS AdaLN・split-half RoPE 対応の comfy-kitchen |
 | Balanced・Compact | HQ の環境に加え、comfy-kitchen の W6A8 対応。Compact では W4A8 対応も必要 |
 | 独自プロンプト | さらに MOSS と選択した形式に対応する ComfyUI、Pillow、[Qwen3.5-9B](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders) |
 
@@ -113,7 +119,9 @@ Set-Location MOSS-Image-Quantizer
 3. **保存先** を指定します。フォルダー選択、パス入力、履歴、既定の保存先、入力と同じ場所から選べます。保存名は自動で付きます。先頭部分を MyModel にした場合、INT8 HQ は MyModel-hq.safetensors になります。既存ファイルには上書きしません。
 4. **出力の確認** でファイル名と容量を確認し、**変換開始** を押します。複数の処理をキューに追加できます。進捗は全体と現在の工程に分けて表示します。
 
-**保存中の表示（Windows 版 v1.0.1）**　下のバーは、いま保存しているファイルの進み具合です。**書き込み済み**の容量と**転送速度**を表示し、直近の速度からそのファイルの残り時間を見積もります。書き込みが進んでいない間は残り時間が「—」になります。保存の最終処理が終わり、**完了**と表示されるまでお待ちください。[USB での変換時間](README.md#usb-から起動して-gpu-で変換した結果)もご覧ください。
+**保存中の表示（Windows 版）**　下のバーは、いま保存しているファイルの進み具合です。**書き込み済み**の容量と**転送速度**を表示し、直近の速度からそのファイルの残り時間を見積もります。書き込みが進んでいない間は残り時間が「—」になります。保存の最終処理が終わり、**完了**と表示されるまでお待ちください。[USB での変換時間](README.md#usb-での変換テスト)もご覧ください。
+
+![保存中の表示例。下のバーは現在のファイルの進み具合です](docs/ui/save-ja.png)
 
 **実行履歴 → 設定を再利用** では現在の入力ファイルと保存名の先頭部分を維持します。保存先は履歴から復元されるため、開始前に確認してください。
 
@@ -135,6 +143,8 @@ HQ はキャリブレーション中の序盤・中盤・終盤から各線形�
 ### Balanced の保護層
 
 **W6A8 Balanced** を選んだときだけ表示されます。入力ファイルと保存名はそのままで、注意機構の出力（proj.o）のうち BF16 に残す12層を指定できます。同時に選んだほかの形式には影響しません。
+
+[標準プロンプトと詳細設定の画面](docs/ui/convert-ja.png) · [Balanced の自動判定の画面](docs/ui/balanced-ja.png)
 
 ![ライトテーマで SFT の保護層を手動指定した例](docs/ui/protection-ja.png)
 

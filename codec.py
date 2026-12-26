@@ -10,6 +10,16 @@ from proof import recipe,sha256
 from tracking import write_count
 from baseline import inspect
 
+def open_weights(path):
+    # On Windows the default torch-backed map can fault on the first storage
+    # slice of a 10 GB model. Read just the requested tensor instead.
+    if os.name == 'nt':
+        try:
+            return safe_open(str(path), framework='pt', device='cpu', backend='pread')
+        except TypeError as exc:
+            raise RuntimeError('Update safetensors for Windows / safetensors を更新してください (>=0.8.0)') from exc
+    return safe_open(str(path), framework='pt', device='cpu')
+
 def rotate(w):
     from comfy_kitchen.backends.eager.quantization import rotate_int8_convrot_weight
     return rotate_int8_convrot_weight(w.float(),256)
@@ -98,7 +108,7 @@ def export(c,outputs,calibration,protect,progress,device='cuda',created=None,sou
     # Each output holds references to shared CPU tensors, including identical GPTQ layers.
     stores={m:{} for m in outputs}
     counts={m:Counter() for m in outputs}
-    with safe_open(str(src),framework='pt',device='cpu') as f:
+    with open_weights(src) as f:
         j=0
         for key in f.keys():
             name=key.removeprefix(prefix)
@@ -120,6 +130,7 @@ def export(c,outputs,calibration,protect,progress,device='cuda',created=None,sou
                     rows=calibration[(i,kind)].to(device) if fmt=='hq' else None
                     cache[fmt]=encode(w,fmt,rows,panels)
                 for suffix,v in cache[fmt].items():store[name[:-6]+suffix]=v
+            del w
             progress('quant',j,168,name)
         source_id=source_hash() if callable(source_hash) else source_hash or sha256(src)
         for pos,(mode,path) in enumerate(outputs.items()):
@@ -132,8 +143,12 @@ def export(c,outputs,calibration,protect,progress,device='cuda',created=None,sou
                       'moss_role':'candidate','moss_source_sha256':source_id,
                       'moss_recipe':json.dumps(recipe(c,mode,protect),sort_keys=True)}
                 save_file(stores[mode],str(tmp),metadata=meta)
-                with safe_open(str(tmp),framework='pt') as r:
-                    if set(r.keys())!=set(stores[mode]):raise ValueError('Incomplete file')
+                # On Windows even opening a file for validation may reserve
+                # its size in commit. Release this output before reopening it.
+                expected=set(stores[mode])
+                stores.pop(mode).clear()
+                with open_weights(tmp) as r:
+                    if set(r.keys())!=expected:raise ValueError('Incomplete file')
                 if os.path.lexists(path):raise FileExistsError(path)
                 tmp.rename(path)
                 if created:created(path)

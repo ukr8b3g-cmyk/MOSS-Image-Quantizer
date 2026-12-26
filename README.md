@@ -4,20 +4,21 @@
 
 Convert a **10.16 GB MOSS-Image BF16** checkpoint to **5.41 GB with INT8 HQ** or **4.14 GB with Compact**. Choose the file where it is, select a format and save a separate `.safetensors` file. Supports Base, SFT and compatible merges.
 
-**Windows Portable includes Python.** The built-in prompts work without ComfyUI, ctq or a separate Qwen download.
+**The Windows portable app includes Python.** The built-in prompts work without ComfyUI, ctq or a separate Qwen download.
 
 [Getting started](#getting-started) · [Choosing a format](#choosing-a-format) · [Benchmarks](#benchmarks) · [Image comparisons](#image-comparisons)
 
 ## MOSS Image Quantizer Portable
 
-| Windows x64 · v1.0.1 | ZIP download | Extracted | Supported formats |
-|---|---:|---:|---|
-| **[NVIDIA Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | All six, including INT8 HQ and Balanced |
-| **[CPU Portable ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | Standard INT8 and FP8 |
+**[Download Portable v1.1.0 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.1.0)
 
-[Release notes and SHA-256 files](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.1) · [Source ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [Build instructions](portable/BUILD.md)
+One ZIP works on both CPU and NVIDIA PCs. Extract the entire archive (3.33 GB). Python and PyTorch are included. [Build from source](portable/BUILD.md) · [Source ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip)
 
-Choose **one** ZIP. The `app` folder is about 2.63 MB, including 2.34 MB of built-in prompt data. Most of the package is Python, PyTorch and supporting libraries. Model weights are separate. Sizes use decimal MB and GB.
+At startup, **Auto** checks the available hardware. A compatible NVIDIA GPU enables all six formats and selects **INT8 HQ** on first use. If CUDA is unavailable, Auto uses the CPU with **INT8** selected by default and **FP8** also available. A GPU with insufficient VRAM or no BF16 support may also be limited to these two formats. Both CPU formats work without an NVIDIA driver. You can explicitly choose CPU in **Environment**. If you move to another PC and your selected GPU is missing, the app uses Auto for that session.
+
+**Upgrading from a separate CPU or NVIDIA build?** Close the app, extract to a new folder and bring over only `data`, `models` and `output`. Keep the new `runtime` folder intact.
+
+The `app` folder is about 2.63 MB, including 2.34 MB of built-in prompt data. Most of the package is Python, PyTorch and supporting libraries. Model weights are separate. Sizes use decimal MB and GB.
 
 ## Getting started
 
@@ -26,9 +27,16 @@ Choose **one** ZIP. The `app` folder is about 2.63 MB, including 2.34 MB of buil
 3. Select a format and check **Destination**. The default is `output` beside the launcher. The app remembers an existing folder as soon as you choose it or confirm its path. If it is missing next time, the app returns to `output`.
 4. Check the file name and free space under **Output summary**, then select **Convert**. The app keeps the original and refuses to overwrite an existing file.
 
-**Saving in v1.0.1.** The lower progress bar tracks the current file. Check the amount written, write speed and estimated time left below the file name. Wait for **Complete** before disconnecting the drive.
+**Saving.** The lower progress bar tracks the current file. Check the amount written, write speed and estimated time left below the file name. Wait for **Complete** before disconnecting the drive.
 
-![NVIDIA Portable with a Base model, INT8 HQ and the default output folder](docs/ui/portable-en.png)
+![Portable on an NVIDIA GPU with a Base model, INT8 HQ and the default output folder](docs/ui/portable-en.png)
+
+<details>
+<summary>See the CPU screen with standard INT8 and FP8</summary>
+
+![See the CPU screen with standard INT8 and FP8](docs/ui/cpu-en.png)
+
+</details>
 
 *Example screen using sample paths, storage and GPU readings. See [benchmarks](#benchmarks) for measured results.*
 
@@ -65,9 +73,9 @@ Portable includes the Python packages for built-in prompts. Use this table when 
 | Task | What you need |
 |---|---|
 | Launch, history and model analysis | Windows, Python 3.10+ and a browser |
-| FP8 export | PyTorch with E4M3FN support, NumPy and safetensors. CPU supported |
-| Standard INT8 export | PyTorch, safetensors, NumPy, packaging and comfy-kitchen with row-wise INT8 and ConvRot. CPU supported |
-| INT8 HQ and Quality | NVIDIA GPU, CUDA PyTorch with BF16 and RMSNorm, safetensors, NumPy, packaging and comfy-kitchen with ConvRot, RMS AdaLN and split-half RoPE |
+| FP8 export | PyTorch with E4M3FN support, NumPy and safetensors 0.8.0 or later. CPU supported |
+| Standard INT8 export | PyTorch, safetensors 0.8.0 or later, NumPy, packaging and comfy-kitchen with row-wise INT8 and ConvRot. CPU supported |
+| INT8 HQ and Quality | NVIDIA GPU, CUDA PyTorch with BF16 and RMSNorm, safetensors 0.8.0 or later, NumPy, packaging and comfy-kitchen with ConvRot, RMS AdaLN and split-half RoPE |
 | Balanced and Compact | HQ requirements plus W6A8 support in comfy-kitchen. Compact also requires W4A8 |
 | Custom calibration prompts | Also requires MOSS-capable ComfyUI with the selected formats, Pillow and [Qwen3.5-9B](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders) |
 
@@ -81,17 +89,20 @@ Each column represents one block. This Balanced export retains 12 attention outp
 
 ## Benchmarks
 
-### GPU conversion from a USB drive
+**CPU verification with 16 GB of system RAM.** In Windows Sandbox with the virtual GPU disabled and no NVIDIA driver, the unified build converted the official Base BF16 to standard INT8 and FP8. We verified all 715 tensors in each file. For both formats, the tensor data matched between separate runs and a single run with both formats selected.
 
-We downloaded the [v1.0.0 NVIDIA ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0), checked its SHA-256 and ran the EXE from an NTFS USB drive. The bundled Python and built-in prompts converted **official Base BF16 (10.16 GB) to INT8 HQ (5.41 GB)** without ComfyUI, ctq or a separate text encoder. We read back all 715 tensors and verified INT8, ConvRot-256 and scales for all 168 quantized projections.
+### USB conversion test
 
-| One run on an RTX 5060 Ti (16 GB) | Elapsed |
-|---|---:|
-| Job start to first save, including loading, calibration and quantization | 1 min 28 s |
-| Saving to USB and recording the result | 9 min |
-| **Total** | **10 min 28 s** |
+We ran **v1.1.0** from a SanDisk Ultra USB drive (NTFS) with **Auto** selected. The official Base BF16 file (10.16 GB) stayed on the internal drive. Both exports went to the USB drive’s `output` folder and were 5.41 GB each. We used the bundled Python, with no ComfyUI, ctq or external text encoder.
 
-The input was on an internal drive. Calibration used four built-in prompts at 512 × 512, 12 steps each and 64 sampled rows. USB write speed accounted for most of the time in this run. You can run the app from USB and choose an internal SSD for output. We also checked drive-letter recovery on the same USB volume.
+| Detected device | Format | Start to first write | Save and finish | Total |
+|---|---|---:|---:|---:|
+| RTX 5060 Ti (16 GB) | INT8 HQ | 1 min 31 s | 8 min 57 s | **10 min 28 s** |
+| CPU (GPU hidden from the app) | Standard INT8 | 48 s | 8 min 50 s | **9 min 38 s** |
+
+Each row is one run. HQ calibrated on four built-in prompts at 512 × 512, 12 steps each and 64 sampled rows. Standard INT8 skips calibration. **The two runs measure different workloads.** USB writes took most of the time. You can keep the app on USB and choose an internal SSD as the destination.
+
+We read all 715 tensors from each file and checked ConvRot-256 and the scales for all 168 quantized projections. The HQ tensor data matched the v1.0.0 NVIDIA export for the same input and settings. Auto selected the GPU again after we restored GPU visibility and restarted with default settings.
 
 ### Image sampling and fidelity
 
@@ -163,14 +174,15 @@ In the **Base** row, compare the shape of the spout and the knob on the lid acro
 
 ### MOSS Image Quantizer Portable の使い方
 
-| Windows x64 向け v1.0.1 | ZIP 容量 | 展開後 | 使える形式 |
-|---|---:|---:|---|
-| **[NVIDIA 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-NVIDIA-Windows-x64.zip)** | 2.10 GB | 3.33 GB | INT8 HQ、Balanced を含む全6形式 |
-| **[CPU 版をダウンロード](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.0.1/MOSS-Image-Quantizer-CPU-Windows-x64.zip)** | 248 MB | 796 MB | 通常の INT8 と FP8 |
+**[Windows x64 統合版 v1.1.0 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.1.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.1.0)
 
-[リリースノートと SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.1) · [ソース版 ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip) · [ポータブル版の作成方法](portable/BUILD.md)
+CPU でも NVIDIA GPU でも同じ ZIP を使います。展開後は約 3.33 GB で、Python と PyTorch を同梱しています。[ポータブル版の作成方法](portable/BUILD.md) · [ソース版 ZIP](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/archive/refs/heads/main.zip)
 
-ダウンロードは**どちらか1つ**で十分です。アプリ本体の `app` フォルダーは、標準プロンプトのデータ約 2.34 MB を含めて約 2.63 MB です。パッケージの大部分は同梱の Python や PyTorch などが占めています。モデルは別途ご用意ください。表の容量は十進表記です。
+初期設定の **自動** では、起動時に使えるデバイスを調べます。対応 NVIDIA GPU があれば全6形式が使え、初回は **INT8 HQ** が選ばれます。CUDA が使えない場合は CPU に切り替わり、初回は **通常の INT8** が選ばれます。**FP8** も使えます。GPU があっても、VRAM 容量や BF16 対応状況によってはこの2形式に限られます。CPU での変換に NVIDIA ドライバーは不要です。歯車の「実行環境」から CPU に固定することもできます。別の PC で前回指定した GPU が見つからない場合は、その起動中だけ自動に戻ります。
+
+**旧 CPU 版・NVIDIA 版からの更新**　アプリを終了し、新しいフォルダーに展開し、以前の `data`、`models`、`output` だけを引き継いでください。`runtime` は新しいものをそのまま使います。
+
+アプリ本体の `app` フォルダーは、標準プロンプトのデータ約 2.34 MB を含めて約 2.63 MB です。パッケージの大部分は同梱の Python や PyTorch などが占めています。モデルは別途ご用意ください。容量は十進表記です。
 
 ### 初めて使うとき
 
@@ -179,9 +191,16 @@ In the **Base** row, compare the shape of the spout and the knob on the lid acro
 3. **量子化形式** を選び、**保存先** を確認します。初期設定は起動ファイルの隣の `output` です。別のフォルダーを選ぶか、既存のフォルダーのパスを入力して確定すると、その場で記憶します。次回起動時に見つからなければ `output` に戻ります。
 4. 右側の **出力の確認** でファイル名と空き容量を確かめて、**変換開始** を押します。元のモデルは残り、同名ファイルも上書きしません。
 
-**v1.0.1 の保存画面**　下のバーで、いま保存しているファイルの進み具合が分かります。ファイル名の下には、書き込み済みの容量、転送速度、残り時間の目安が表示されます。ドライブを取り外す前に「完了」の表示を確認してください。
+**保存中の画面**　下のバーで、いま保存しているファイルの進み具合が分かります。ファイル名の下には、書き込み済みの容量、転送速度、残り時間の目安が表示されます。ドライブを取り外す前に「完了」の表示を確認してください。
 
-![NVIDIA ポータブル版で Base を選び、INT8 HQ の出力容量と保存先を確認する画面](docs/ui/portable-ja.png)
+![NVIDIA GPU を使用して Base を選び、INT8 HQ の出力容量と保存先を確認する画面](docs/ui/portable-ja.png)
+
+<details>
+<summary>CPU で起動した画面を見る（通常の INT8 と FP8）</summary>
+
+![CPU で起動した画面を見る（通常の INT8 と FP8）](docs/ui/cpu-ja.png)
+
+</details>
 
 *画面のパス、空き容量、GPU の数値は説明用の例です。実測値は[ベンチマーク](#ベンチマーク)に掲載しています。*
 
@@ -218,9 +237,9 @@ RTX 5060 Ti で公式 Base・SFT を検証し、256 × 256（1文、3ステッ�
 | 操作 | 必要なもの |
 |---|---|
 | 起動・履歴・モデル分析 | Windows、Python 3.10 以降、ブラウザー |
-| FP8 保存 | E4M3FN 対応 PyTorch、safetensors、NumPy。CPU 対応 |
-| 通常の INT8 保存 | PyTorch、safetensors、NumPy、packaging、行単位 INT8 と ConvRot に対応した comfy-kitchen。CPU 対応 |
-| INT8 HQ・Quality | NVIDIA GPU、BF16 と RMSNorm 対応の CUDA 版 PyTorch、safetensors、NumPy、packaging、ConvRot・RMS AdaLN・split-half RoPE 対応の comfy-kitchen |
+| FP8 保存 | E4M3FN 対応 PyTorch、safetensors 0.8.0 以降、NumPy。CPU 対応 |
+| 通常の INT8 保存 | PyTorch、safetensors 0.8.0 以降、NumPy、packaging、行単位 INT8 と ConvRot に対応した comfy-kitchen。CPU 対応 |
+| INT8 HQ・Quality | NVIDIA GPU、BF16 と RMSNorm 対応の CUDA 版 PyTorch、safetensors 0.8.0 以降、NumPy、packaging、ConvRot・RMS AdaLN・split-half RoPE 対応の comfy-kitchen |
 | Balanced・Compact | HQ の環境に加え、comfy-kitchen の W6A8 対応。Compact では W4A8 対応も必要 |
 | 独自プロンプト | さらに MOSS と選択した形式に対応する ComfyUI、Pillow、[Qwen3.5-9B](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders) |
 
@@ -234,17 +253,20 @@ RTX 5060 Ti で公式 Base・SFT を検証し、256 × 256（1文、3ステッ�
 
 ### ベンチマーク
 
-#### USB から起動して GPU で変換した結果
+**メインメモリ 16 GB での CPU 動作確認**　仮想 GPU を無効にした Windows Sandbox で、NVIDIA ドライバーがない状態から統合版を起動し、公式 Base の BF16 を通常の INT8 と FP8 に変換しました。各ファイルの全715テンソルを読み戻し、1形式ずつ変換した場合と2形式をまとめて変換した場合で、重みのデータが一致しました。
 
-[v1.0.0 の NVIDIA 版](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.0.0)をダウンロードし、SHA-256 を照合してから USB ドライブ（NTFS）に展開しました。USB 上の EXE を起動し、同梱の Python と標準プロンプトだけで、**公式 Base の BF16（10.16 GB）を INT8 HQ（5.41 GB）に変換**できました。ComfyUI、ctq、外部のテキストエンコーダーは使っていません。保存後は全 715 テンソルを読み戻し、量子化した 168 か所すべてで INT8、ConvRot-256、スケールを確認しました。
+#### USB での変換テスト
 
-| RTX 5060 Ti（16 GB）での実測 1 回 | 所要時間 |
-|---|---:|
-| 変換開始から保存開始まで（読み込み・キャリブレーション・量子化など） | 1 分 28 秒 |
-| USB への保存と結果の記録 | 9 分 |
-| **合計** | **10 分 28 秒** |
+**v1.1.0** を USB メモリ（SanDisk Ultra、NTFS）に展開し、デバイスを **自動** にして起動しました。公式 Base の BF16（10.16 GB）は内蔵ドライブに置き、USB 内の `output` に保存しました。出力はどちらも約 5.41 GB です。同梱の Python を使い、ComfyUI、ctq、外部のテキストエンコーダーは使っていません。
 
-入力は PC 本体のドライブに置き、標準の 4 文を各 512 × 512、12 ステップ、抽出 64 行で処理しました。今回は USB への書き込みが所要時間の大半を占めました。アプリは USB から起動したまま、保存先に内蔵 SSD を選ぶこともできます。同じ USB のドライブ文字を変えた場合のパス復元も確認済みです。
+| 自動判定の結果 | 形式 | 変換開始から保存開始まで | 保存開始から完了まで | 合計 |
+|---|---|---:|---:|---:|
+| RTX 5060 Ti（16 GB） | INT8 HQ | 1 分 31 秒 | 8 分 57 秒 | **10 分 28 秒** |
+| CPU（アプリから GPU を非表示） | 通常の INT8 | 48 秒 | 8 分 50 秒 | **9 分 38 秒** |
+
+各1回の実測です。HQ は標準の4文を 512 × 512、各12ステップ、抽出64行でキャリブレーションします。通常の INT8 はこの処理を省くため、**この表から CPU と GPU の速度差は判断できません。** 今回はどちらも USB への保存に約9分かかりました。アプリを USB から起動したまま、保存先に内蔵 SSD を選ぶこともできます。
+
+保存後は両方のファイルから全715テンソルを読み戻し、量子化した168か所の ConvRot-256 とスケール値を確認しました。HQ の全テンソルの内容は、同じ入力と設定で作成した v1.0.0 NVIDIA 版の結果と一致しました。GPU を再び使える状態にして初期設定で起動すると、GPU と INT8 HQ が選ばれることも確認しました。
 
 #### 画像生成の速さと元画像への近さ
 
