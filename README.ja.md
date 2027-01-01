@@ -8,7 +8,7 @@ Windows で MOSS-Image の BF16 モデルを小さなファイルに変換しま
 
 ## MOSS Image Quantizer Portable の使い方
 
-**[Windows x64 ポータブル版 v1.2.2 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.2)
+**[Windows x64 ポータブル版 v1.2.3 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.3)
 
 CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロンプトの処理済みデータを同梱しています。別途用意するのは [MOSS-Image の BF16 モデル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) です。標準設定なら全6形式で ComfyUI、ctq、Qwen の追加インストールは不要です。
 
@@ -157,6 +157,8 @@ HQ はキャリブレーション中の序盤・中盤・終盤から各線形�
 旧版の設定とプリセットは「自動」で開きます。旧版で感度測定をオフにしていたマージモデルに同じ配分を使うには **Base** を選びます。
 
 ## 再現性とモデルの識別
+
+モデル全体の形式は `moss_format`、精度別の投影層の数は `counts` に記録します。INT8 Quality では INT8 が126か所、BF16 が42か所です。INT8 HQ では168か所すべてが INT8 です。v1.2.2 以前の `counts` にある `hq` は層ごとの処理方式です。従来のモデルは `preset` で形式を確認できます。
 
 - **モデル分析** は、選択中のモデルや別の safetensors の精度を42ブロック × 4種類で表示します。セルを選ぶと容量、ConvRot、グループサイズなどを確認できます。矢印キーでも移動できます。感度は実際に測定した proj.o にだけ表示されます。**モデルを識別** で公式ファイルと照合できます。マージの配合は判別できません。
 - 出力には元の BF16 ファイルの SHA-256 と形式を記録します。比較する場合は、入力ファイル、キャリブレーション設定、デバイス、ライブラリの版をそろえてください。環境をまたいだ完全一致は保証しません。

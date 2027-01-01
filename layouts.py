@@ -2,6 +2,7 @@
 import json
 from analysis import analyze,SHAPES
 from baseline import header,quant_layers
+from settings import SUFFIXES
 
 # Only use the SFT preset for that exact reference. Renaming a merge must not affect the result.
 SFT_SHA256='f96738d8116d78b7316b57c663d8c98591ddafab7488f48e3099b7655e34ab6f'
@@ -32,6 +33,13 @@ def mode_for(mode,i,kind,protect):
         if kind=='qkv':return 'w6'
     return mode if mode in ('int8','fp8') else 'hq'
 
+PRECISIONS={'int8':'INT8','hq':'INT8','fp8':'FP8','w4':'W4A8','w6':'W6A8','bf16':'BF16'}
+
+def format_metadata(mode,counts):
+    """Keep the model preset separate from the numeric formats of its projections."""
+    label=SUFFIXES[mode].replace('-',' ')
+    return {'moss_format':label,'counts':json.dumps(dict(counts),sort_keys=True)}
+
 def verify_candidate(path,mode):
     h=header(path)
     meta=h.get('__metadata__',{})
@@ -40,14 +48,19 @@ def verify_candidate(path,mode):
     # This exporter writes only local comfy_quant. An overriding table changes ComfyUI's behavior.
     if quant_layers(h):raise ValueError('Unexpected quantization overrides / 量子化設定が重複しています')
     data=analyze(path)
+    if 'moss_format' in meta:
+        expected=format_metadata(mode,data['counts'])
+        recipe=json.loads(meta.get('moss_recipe','{}'))
+        if (meta['moss_format']!=expected['moss_format'] or json.loads(meta.get('counts','{}'))!=data['counts']
+                or not isinstance(recipe,dict) or recipe.get('mode')!=mode):
+            raise ValueError('Inconsistent model metadata / モデルの形式と内訳が一致しません')
     protected={r['index'] for r in data['layers'] if r['kind']=='o' and r['format']=='BF16'}
     if mode=='balanced':
         recorded=json.loads(meta.get('moss_recipe','{}')).get('protected',list(protected))
         if len(protected)!=12 or set(recorded)!=protected:raise ValueError('Invalid protected layers / BF16 の保護層が一致しません')
     for layer in data['layers']:
         fmt=mode_for(mode,layer['index'],layer['kind'],protected)
-        expected={'int8':('INT8','I8'),'hq':('INT8','I8'),'fp8':('FP8','F8_E4M3'),
-                  'w4':('W4A8','I8'),'w6':('W6A8','I8'),'bf16':('BF16','BF16')}[fmt]
+        expected=(PRECISIONS[fmt],{'fp8':'F8_E4M3','bf16':'BF16'}.get(fmt,'I8'))
         key=f"layers.{layer['index']}.proj.{layer['kind']}."
         n,k=SHAPES[layer['kind']]
         valid=(layer['format'],layer['storage'])==expected

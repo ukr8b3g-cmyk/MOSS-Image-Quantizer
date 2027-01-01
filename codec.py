@@ -5,7 +5,7 @@ from collections import Counter
 import torch as t
 from safetensors import safe_open
 from safetensors.torch import save_file
-from layouts import mode_for
+from layouts import mode_for,PRECISIONS,format_metadata
 from proof import recipe,sha256
 from tracking import write_count
 from baseline import inspect
@@ -125,7 +125,7 @@ def export(c,outputs,calibration,protect,progress,device='cuda',created=None,sou
             cache={}
             for mode,store in stores.items():
                 fmt=mode_for(mode,i,kind,protect)
-                counts[mode][fmt]+=1
+                counts[mode][PRECISIONS[fmt]]+=1
                 if fmt not in cache:
                     rows=calibration[(i,kind)].to(device) if fmt=='hq' else None
                     cache[fmt]=encode(w,fmt,rows,panels)
@@ -139,7 +139,7 @@ def export(c,outputs,calibration,protect,progress,device='cuda',created=None,sou
             progress('save',pos,len(outputs),dict(name=path.name,size=size,start=write_count(os.getpid())))
             tmp=Path(os.environ.get('MOSS_SAVE_DIR',path.parent))/('.moss-'+uuid.uuid4().hex+'.safetensors')
             try:
-                meta={'preset':mode,'source':Path(src).name,'counts':json.dumps(counts[mode]),'algorithm':'MOSS Quantizer 0.2',
+                meta={'preset':mode,'source':Path(src).name,**format_metadata(mode,counts[mode]),'algorithm':'MOSS Quantizer 0.2',
                       'moss_role':'candidate','moss_source_sha256':source_id,
                       'moss_recipe':json.dumps(recipe(c,mode,protect),sort_keys=True)}
                 save_file(stores[mode],str(tmp),metadata=meta)
@@ -149,6 +149,7 @@ def export(c,outputs,calibration,protect,progress,device='cuda',created=None,sou
                 stores.pop(mode).clear()
                 with open_weights(tmp) as r:
                     if set(r.keys())!=expected:raise ValueError('Incomplete file')
+                    if r.metadata()!=meta:raise ValueError('Model metadata mismatch / 保存したモデルのメタデータが一致しません')
                 if cancel:cancel()
                 if os.path.lexists(path):raise FileExistsError(path)
                 tmp.rename(path)

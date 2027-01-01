@@ -4,7 +4,7 @@
 
 **A portable Windows desktop app for MOSS-Image.** Drop in a Base, SFT or compatible merged BF16 checkpoint and create a smaller `.safetensors` file. The original stays intact. A 10.16 GB official checkpoint becomes about **5.41 GB with INT8 HQ** or **4.14 GB with Compact**.
 
-**[Download Portable v1.2.2 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.2)
+**[Download Portable v1.2.3 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.3)
 
 One ZIP for CPU and NVIDIA. Python, PyTorch and the standard calibration prompts are included. You supply the [MOSS-Image BF16 model](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models). With the standard prompts, all six formats work without a separate ComfyUI, ctq or Qwen installation.
 
@@ -68,6 +68,8 @@ For HQ, Quality, Balanced and Compact, the app samples 168 projections using fou
 
 ### Layer analysis
 
+Read `moss_format` for the model format and `counts` for the number of projections at each precision. INT8 Quality uses 126 INT8 and 42 BF16 projections. INT8 HQ uses 168 INT8 projections. Through v1.2.2, `hq` in `counts` referred to the method used on individual projections. Use `preset` to identify the format of older models.
+
 ![Balanced layer map and per-projection details in English](docs/ui/layers-en.png)
 
 Each column represents one block. This Balanced export retains 12 attention outputs in BF16, uses INT8 for 114 projections and W6A8 for 42. Select a cell for its size and quantization settings. **History → Show layers** opens the saved layer map.
@@ -126,7 +128,7 @@ In the **Base** row, compare the shape of the spout and the knob on the lid acro
 
 **MOSS-Image 専用の Windows デスクトップアプリです。** 公式 Base・SFT や互換マージの BF16 モデルを選ぶと、元のファイルを残したまま、小さな `.safetensors` を作れます。公式モデルの約 10.16 GB が、**INT8 HQ で約 5.41 GB、Compact で約 4.14 GB** になります。
 
-**[Windows x64 ポータブル版 v1.2.2 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.2)
+**[Windows x64 ポータブル版 v1.2.3 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.3)
 
 CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロンプトの処理済みデータを同梱しています。別途用意するのは [MOSS-Image の BF16 モデル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) です。標準設定なら全6形式で ComfyUI、ctq、Qwen の追加インストールは不要です。
 
@@ -189,6 +191,8 @@ HQ・Quality・Balanced・Compact では、標準の4文を使って、変換対
 ![詳細設定でキャリブレーションの条件を確認](docs/ui/convert-ja.png)
 
 ### モデル分析
+
+モデル全体の形式は `moss_format`、精度別の投影層の数は `counts` に記録します。INT8 Quality では INT8 が126か所、BF16 が42か所です。INT8 HQ では168か所すべてが INT8 です。v1.2.2 以前の `counts` にある `hq` は層ごとの処理方式です。従来のモデルは `preset` で形式を確認できます。
 
 ![日本語のモデル分析画面。Balanced の精度配分と選択した層の詳細](docs/ui/layers-ja.png)
 

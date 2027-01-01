@@ -5,7 +5,7 @@ import json
 from collections import Counter
 from settings import defaults,paths,validate,MODELS
 from baseline import inspect,header,verify_control,verify_source
-from layouts import mode_for
+from layouts import mode_for,PRECISIONS,format_metadata
 try:
     from codec import encode,rotate,gptq,t,open_weights
     from comfy_kitchen.backends.eager import w4a8_int8 as low
@@ -27,6 +27,18 @@ class Test(unittest.TestCase):
                 balanced={'hq':114,'bf16':12,'w6':42},compact={'hq':84,'w4':42,'w6':42}).items():
             got=Counter(mode_for(mode,i,k,range(12)) for i in range(42) for k in ('o','ffn_up_gate','qkv','ffn_down'))
             self.assertEqual(got,expected)
+
+    def test_preset_metadata_separates_precision_from_method(self):
+        for mode,label,expected in [
+            ('quality','INT8 Quality',{'INT8':126,'BF16':42}),('hq','INT8 HQ',{'INT8':168}),
+            ('int8','INT8 ConvRot',{'INT8':168}),('fp8','FP8',{'FP8':168}),
+            ('balanced','W6A8 Balanced',{'W6A8':42,'INT8':114,'BF16':12}),
+            ('compact','W4A8 Compact',{'W4A8':42,'W6A8':42,'INT8':84})]:
+            counts=Counter(PRECISIONS[mode_for(mode,i,k,range(12))] for i in range(42)
+                           for k in ('o','ffn_up_gate','qkv','ffn_down'))
+            meta=format_metadata(mode,counts)
+            self.assertEqual(meta['moss_format'],label)
+            self.assertEqual(json.loads(meta['counts']),expected)
 
     @unittest.skipUnless(t,'Needs PyTorch, safetensors and comfy-kitchen')
     def test_windows_tensor_reader(self):
@@ -78,6 +90,8 @@ class Test(unittest.TestCase):
             for mode,file in outputs.items():
                 with open_weights(file) as f:
                     self.assertEqual(f.metadata()['preset'],mode)
+                    self.assertEqual(f.metadata()['moss_format'],{'fp8':'FP8','int8':'INT8 ConvRot'}[mode])
+                    self.assertEqual(json.loads(f.metadata()['counts']),{mode.upper():1})
                     self.assertTrue(t.equal(f.get_tensor('other'),t.ones(2)))
                     expected=encode(w,mode,None,{})['weight']
                     self.assertTrue(t.equal(f.get_tensor('layers.0.proj.o.weight').float(),expected.float()))
