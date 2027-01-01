@@ -10,7 +10,7 @@ from io import StringIO
 import sys
 import app,worker,baseline,environment
 from test_support import config_at,diagnosis,model,result,CARD
-from settings import defaults,normalize,paths,ROOT
+from settings import defaults,normalize,paths,conversion,ROOT
 from jobs import workspace,Scratch,plan,read_json,write_json
 from analysis import analyze
 from tracking import Progress
@@ -27,6 +27,22 @@ class Jobs(unittest.TestCase):
             self.addCleanup(context.stop)
         self.dest=Path(self.c['dest'])
         self.dest.mkdir()
+
+    def test_output_names(self):
+        suffixes=dict(hq='INT8-HQ',quality='INT8-Quality',int8='INT8',fp8='FP8',
+                      balanced='W6A8-Balanced',compact='W4A8-Compact')
+        for src,prefix in [('moss_image_sft_bf16','moss_image_sft'),('My-SFT-BF16_00001x_','My-SFT_00001x'),
+                           ('日本語-BF16-v2','日本語-v2'),('moss_image_base_bf16','moss_image_base')]:
+            c=conversion(dict(self.c,source=src+'.safetensors',action='save',compare=False,modes=list(suffixes)))
+            self.assertEqual(paths(c),{k:self.dest/f'{prefix}-{s}.safetensors' for k,s in suffixes.items()})
+        self.assertEqual(paths(dict(c,name='Legacy'))['hq'].name,'Legacy-INT8-HQ.safetensors')
+        c.update(output_names={'hq':'手動-INT8-HQ-v2','fp8':'Copy.SAFETENSORS'})
+        self.assertEqual(paths(c)['hq'].name,'手動-INT8-HQ-v2.safetensors')
+        self.assertEqual(paths(c)['fp8'].name,'Copy.safetensors')
+        self.assertEqual(paths(c)['quality'].name,'moss_image_base-INT8-Quality.safetensors')
+        for name in ('../outside','C:\\outside','bad*','CON','.safetensors','bad.','COPY'):
+            with self.subTest(name=name),self.assertRaises(ValueError):
+                paths(dict(c,output_names={'hq':name,'fp8':'copy.safetensors'}))
 
     def test_conversion_excludes_all_writes(self):
         c=normalize(dict(self.c,action='save',modes=['fp8','int8']))
@@ -286,9 +302,13 @@ time.sleep(60)
         with patch.object(app,'DATA',self.root/'prefs.json'),patch.object(app,'prefs',dict(config=defaults(),recent=[],destinations=[],presets={})),patch.object(app,'pending',[]),patch.object(app,'paused',True):
             app.preferences(dict(theme='light',lang='en'))
             self.assertEqual(read_json(app.DATA)['config']['theme'],'light')
-            c=normalize(dict(self.c,action='save',lang='en',theme='light'))
+            c=normalize(dict(self.c,action='save',lang='en',theme='light',output_names={'hq':'編集済み'}))
             self.assertFalse(app.RUNS.exists())
             key=app.start(c)
+            expected=self.dest/'編集済み.safetensors'
+            self.assertEqual(app.pending[0]['outputs'],{expected.resolve()})
+            self.assertEqual(paths(read_json(app.DATA)['config'])['hq'],expected)
+            self.assertEqual(app.pending[0]['details']['files']['hq']['name'],expected.name)
             self.assertTrue(app.RUNS.is_dir())
             self.assertEqual(app.prefs['destinations'][0],str(self.dest))
             with self.assertRaises(ValueError):app.start(c)
@@ -358,7 +378,9 @@ time.sleep(60)
                 paths(dict(self.c,modes=['balanced']))['balanced'].unlink()
 
     def test_worker_hq_calibrates_only(self):
+        self.c['output_names']={'hq':'My-INT8-HQ-v2'}
         self.exercise_worker()
+        self.assertTrue((self.dest/'My-INT8-HQ-v2.safetensors').is_file())
 
     def test_worker_int8_skips_calibration(self):
         self.exercise_worker('int8')

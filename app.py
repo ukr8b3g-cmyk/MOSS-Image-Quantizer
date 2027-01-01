@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).absolute().parent))
-from settings import ROOT, MODELS, FORMATS, defaults, normalize, paths, conversion, export_options
+from settings import ROOT, MODELS, FORMATS, SUFFIXES, defaults, normalize, paths, conversion, export_options
 import environment,devices
 import portable_paths as portable
 from analysis import analyze
@@ -49,7 +49,7 @@ if not portable.EDITION and not Path(config['te']).is_file() and (not prefs.get(
     config['te']=next(iter(models['te']),'')
 if '--file' in sys.argv and sys.argv.index('--file')+1<len(sys.argv):
     path=sys.argv[sys.argv.index('--file')+1]
-    if path:config.update(source=path,name='')
+    if path:config.update(source=path,name='',output_names={})
 prefs=dict(config=export_options(config),recent=prefs.get('recent',[]),destinations=prefs.get('destinations',[]),
            presets=prefs.get('presets',{}),notify=prefs.get('notify',False),environment=saved,model_root=model_root)
 PROBE_LOCK=threading.Lock()
@@ -68,7 +68,7 @@ def remember(key,v):
 
 def init():
     with LOCK:
-        result=dict(**prefs,models=models['source'],suggestions=models,sizes=FORMATS,root=str(ROOT),
+        result=dict(**prefs,models=models['source'],suggestions=models,sizes=FORMATS,suffixes=SUFFIXES,root=str(ROOT),
                     available=bool(diagnosis and diagnosis['python']),portable=portable.EDITION,launchPython=str(portable.PYTHON) if portable.EDITION else sys.executable,defaultDest=defaults()['dest'],
                     choices=choices,diagnosis=diagnosis,firstSetup=first_setup,standardPrompts=defaults()['cal'])
         result['environment']=envcfg

@@ -87,6 +87,7 @@ def restore(config):
             config[key] = ''
             if key == 'source':
                 config['name'] = ''
+                config['output_names'] = {}
     if not config.get('dest') or not Path(config['dest']).is_dir():
         config['dest'] = str(OUTPUT)
     return config

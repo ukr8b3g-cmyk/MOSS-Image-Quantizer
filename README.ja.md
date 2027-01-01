@@ -8,7 +8,7 @@ Windows で MOSS-Image の BF16 モデルを小さなファイルに変換しま
 
 ## MOSS Image Quantizer Portable の使い方
 
-**[Windows x64 ポータブル版 v1.2.0 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.0)
+**[Windows x64 ポータブル版 v1.2.1 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.1/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.1/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.1)
 
 CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロンプトの処理済みデータを同梱しています。別途用意するのは [MOSS-Image の BF16 モデル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) です。標準設定なら全6形式で ComfyUI、ctq、Qwen の追加インストールは不要です。
 
@@ -19,7 +19,7 @@ CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロン�
 1. 書き込みできるフォルダーに **ZIP 全体を展開**し、**`MOSS Image Quantizer.exe`** を開きます。専用画面には Microsoft Edge WebView2 Runtime を使います。利用できない場合は `Launch.cmd` でブラウザー版を起動できます。
 2. エクスプローラーから **入力モデル** に BF16 ファイルをドロップするか、**参照** で選びます。モデルは普段のフォルダーに置いたままで使えます。
 3. **量子化形式** を選びます。初めてなら対応 GPU では **INT8 HQ**、CPU では **INT8** がおすすめです。キャリブレーションの条件は **詳細設定** で別画面に開きます。
-4. **保存先** を選び、右側の **出力の確認** でファイル名を確認します。**変換開始** を押し、**完了** が表示されるまで待ちます。既存ファイルは上書きしません。
+4. **保存先** を選びます。**保存名** は形式ごとに編集でき、**自動命名** でその行だけ元の候補に戻せます。右側の **出力の確認** でファイル名を確認します。**変換開始** を押し、**完了** が表示されるまで待ちます。既存ファイルは上書きしません。
 
 既定の保存先は EXE と同じ場所にある `output` です。変更したフォルダーを記憶し、次回見つからなければ `output` に戻ります。保存先は SSD または HDD を推奨します。USB メモリでは時間がかかることがあります。
 
@@ -118,10 +118,10 @@ Set-Location MOSS-Image-Quantizer
 
 1. **入力モデル** の **参照** または **履歴と検出モデル** から MOSS-Image の BF16 ファイルを選びます。環境を再診断しても入力は切り替わりません。フルパス入力と Launch.cmd へのドロップも使えます。デスクトップ版ではドロップしたファイルのパスを Windows から直接受け取ります。ブラウザー版のドロップでは、登録済みのフォルダーや履歴を照合し、特定できない場合はエクスプローラーで選択中の同名ファイルを確認します。場所が分からないときは選択画面が開きます。よく使うフォルダーは歯車の「モデルフォルダー」に登録できます。モデル全体の転送やコピーは行いません。
 2. **量子化形式** を選びます。複数選択の場合はキャリブレーションと共通の変換を再利用します。**プリセット** には形式、Balanced の保護層設定、キャリブレーション条件を保存します。適用しても入力と保存先は変わりません。
-3. **保存先** を指定します。フォルダー選択、パス入力、履歴、既定の保存先、入力と同じ場所から選べます。保存名は自動で付きます。先頭部分を MyModel にした場合、INT8 HQ は MyModel-hq.safetensors になります。既存ファイルには上書きしません。
+3. **保存先** を指定します。フォルダー選択、パス入力、履歴、既定の保存先、入力と同じ場所から選べます。**保存名** には入力モデル名と形式が入ります。たとえば、moss_image_sft_bf16.safetensors で INT8 HQ を選ぶと、moss_image_sft-INT8-HQ になります。形式名を含めて自由に編集できます。拡張子 .safetensors は自動で付きます。複数の形式を選んだ場合は行ごとに別の名前を付けてください。
 4. **出力の確認** でファイル名と容量を確認し、**変換開始** を押します。複数の処理をキューに追加できます。進捗は全体と現在の工程に分けて表示します。
 
-**実行履歴 → 設定を再利用** では現在の入力ファイルと保存名の先頭部分を維持します。保存先は履歴から復元されるため、開始前に確認してください。
+**実行履歴 → 設定を再利用** では現在の入力ファイルと形式ごとに編集した保存名を維持します。保存先は履歴から復元されるため、開始前に確認してください。
 
 ## 形式
 

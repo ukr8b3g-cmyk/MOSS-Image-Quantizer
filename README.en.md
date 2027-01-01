@@ -8,7 +8,7 @@ Convert MOSS-Image BF16 checkpoints on Windows, including compatible merges. Wit
 
 ## MOSS Image Quantizer Portable
 
-**[Download Portable v1.2.0 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.0/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.0)
+**[Download Portable v1.2.1 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.1/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.1/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.1)
 
 One ZIP for CPU and NVIDIA. Python, PyTorch and the standard calibration prompts are included. You supply the [MOSS-Image BF16 model](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models). With the standard prompts, all six formats work without a separate ComfyUI, ctq or Qwen installation.
 
@@ -19,7 +19,7 @@ One ZIP for CPU and NVIDIA. Python, PyTorch and the standard calibration prompts
 1. Extract the **entire ZIP** to a writable folder. Double-click **`MOSS Image Quantizer.exe`**. Choose English at the top right. The desktop window uses Microsoft Edge WebView2 Runtime. If it is unavailable, `Launch.cmd` opens the browser edition.
 2. Drag a BF16 file from Explorer onto **Input model**, or select **Browse**. You can leave the file in your existing model folder.
 3. Choose a format. Start with **INT8 HQ** on a compatible NVIDIA GPU or **INT8** on CPU. **Advanced** opens calibration settings in a separate dialog.
-4. Choose **Destination** and check the file name in **Output summary**. Select **Convert** and wait for **Complete**. Existing files are never overwritten.
+4. Choose **Destination**. Edit each **File name** as needed. **Auto name** restores the suggested name for that row. Check the names in **Output summary**. Select **Convert** and wait for **Complete**. Existing files are never overwritten.
 
 The default folder is `output` next to the EXE. The app remembers your last folder and returns to `output` if that folder is unavailable. An SSD or hard drive is recommended. USB flash drives can take longer.
 
@@ -135,11 +135,13 @@ The desktop window reads the path of a dropped file directly from Windows. The b
 
 Only the 168 projections in the 42 MOSS blocks are converted. The text embedder is preserved. The ordinary INT8 format uses the app's implementation. Use **Browse** or **Recent and detected** to select the input. Checking the environment again preserves your selection.
 
-The default destination is `output`. Existing files are never overwritten. Multiple formats share calibration and common projection conversions. Presets include the Balanced profile and preserve the input and destination. **History → Reuse settings** keeps the current input and file name prefix, but can restore a different destination.
+For example, moss_image_sft_bf16.safetensors becomes moss_image_sft-INT8-HQ.safetensors with INT8 HQ. You can edit the entire name, including the format. The extension is added automatically. Use a different name for each format.
+
+The default destination is `output`. Existing files are never overwritten. Multiple formats share calibration and common projection conversions. Presets include the Balanced profile and preserve the input and destination. **History → Reuse settings** keeps the current input and edited file names, but can restore a different destination.
 
 ### Balanced layer protection
 
-Only **W6A8 Balanced** shows these controls. They select the 12 attention outputs kept in BF16. The input file, output prefix and other formats stay unchanged.
+Only **W6A8 Balanced** shows these controls. They select the 12 attention outputs kept in BF16. The input file, file names and other formats stay unchanged.
 
 [Built-in prompts and calibration settings](docs/ui/convert-en.png) · [Automatic Balanced layer protection](docs/ui/balanced-en.png)
 

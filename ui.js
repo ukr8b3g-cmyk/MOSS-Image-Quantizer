@@ -94,15 +94,45 @@ const reportURL=id=>'/runs/'+id+'/report.html?lang='+$('lang').value+'&theme='+t
 let state,theme,view='convert',sequence=0,pending=false,last={},plans,progressTimer,inspector,chosen=0,hiddenJob='',historyItems=[],alertVersion=0
 const selected=()=>Object.keys(kinds).filter(k=>$(k).checked)
 const savePrefs=data=>api('prefs',data)
+let editedNames={}
+function nameFields(c){
+ const box=$('prefix'),key=JSON.stringify([c.source,c.modes,c.lang])
+ if(box.dataset.key===key)return
+ box.dataset.key=key
+ box.replaceChildren()
+ const source=base(c.source).replace(/\.safetensors$/i,'')
+ const stem=source.replace(/[-_]bf16(?=[_-]|$)/gi,'').replace(/[-_]+$/,'')||source
+ c.modes.forEach((k,i)=>{
+  const label=el('label',tr('保存名|File name')+(c.modes.length>1?' · '+names(k):''))
+  const row=el('div','','path'),input=el('input')
+  input.id=i?'name-'+k:'name';label.htmlFor=input.id
+  input.autocomplete='off';input.dataset.mode=k
+  input.spellcheck=false
+  const suggested=stem?stem+'-'+state.suffixes[k]:''
+  input.value=editedNames[k]??suggested
+  input.oninput=()=>{editedNames[k]=input.value}
+  input.onblur=()=>{
+   if(!input.value.trim()){delete editedNames[k];input.value=suggested}
+  }
+  const auto=btn(tr('自動命名|Auto name'),()=>{
+   delete editedNames[k];input.value=suggested
+   refresh();input.focus();input.setSelectionRange(input.value.length,input.value.length)
+  })
+  auto.id=i?'autoName-'+k:'autoName';auto.disabled=!suggested
+  title(auto,auto.textContent+' · '+names(k))
+  row.append(input,auto);box.append(label,row)
+ })
+}
 function read(){
- const c={lang:$('lang').value,theme,name:$('name').value.trim(),modes:selected(),balanced_profile:document.querySelector('input[name=balanced_profile]:checked').value}
+ const c={lang:$('lang').value,theme,modes:selected(),balanced_profile:document.querySelector('input[name=balanced_profile]:checked').value}
+ c.output_names=Object.fromEntries(c.modes.filter(k=>editedNames[k]?.trim()).map(k=>[k,editedNames[k].trim()]))
  for(const k in fields)if(k!=='analysisPath')c[k]=$(k).value.trim().replace(/^"|"$/g,'').replaceAll('/','\\')
  for(const k in nums)c[k]=$(k).valueAsNumber
  c.cal=$('cal').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
  return c
 }
 function apply(c){
- for(const k of Object.keys(fields).concat(Object.keys(nums),['name']))if(k in c)$(k).value=c[k]??''
+ for(const k of Object.keys(fields).concat(Object.keys(nums)))if(k in c)$(k).value=c[k]??''
  if(c.cal)$('cal').value=c.cal.join('\n')
  if(c.modes)for(const k in kinds)$(k).checked=c.modes.includes(k)
  const options=all('input[name=balanced_profile]')
@@ -111,7 +141,7 @@ function apply(c){
  refresh()
 }
 function chooseSource(path){
- $('source').value=path;$('name').value='';$('sourceField').hidden=true
+ $('source').value=path;editedNames={};$('prefix').removeAttribute('data-key');$('sourceField').hidden=true
  refresh()
 }
 function selectList(id,items,def,fn){
@@ -235,6 +265,7 @@ function goPage(page,loadSelected=true){
 }
 function refresh(){
  const c=read(),ticket=++sequence
+ nameFields(c)
  availability()
  plans=null;$('go').disabled=true;$('notice').hidden=true;$('warning').hidden=true
  for(const k in fields)$(k).title=$(k).value
@@ -268,7 +299,6 @@ function refresh(){
    }
    const d=await api('inspect',c)
    if(ticket!==sequence)return
-   $('name').placeholder=d.stem
    put('facts','MOSS-Image · BF16 · 42 '+tr('ブロック|blocks')+' · '+fmt(d.size/1e9)+' GB · '+tr('ドロップで変更|Drop to replace'))
    summary(c,d)
    if(d.problem){
@@ -471,7 +501,7 @@ function drawHistory(){
    a.href=reportURL(item.id);a.target='_blank';a.rel='noopener';buttons.append(a)
   }
   if(item.layers.length)buttons.append(btn(tr('層を表示|Show layers'),()=>savedAnalysis(item,item.layers.at(-1))))
-  buttons.append(btn(tr('設定を再利用|Reuse settings'),async()=>{const c=await api('config',{id:item.id});apply({...c,source:$('source').value,name:$('name').value});goPage('convert')}),btn(tr('記録を開く|Open folder'),()=>api('open',{path:item.folder}),'plain'))
+  buttons.append(btn(tr('設定を再利用|Reuse settings'),async()=>{const c=await api('config',{id:item.id});apply({...c,source:$('source').value});goPage('convert')}),btn(tr('記録を開く|Open folder'),()=>api('open',{path:item.folder}),'plain'))
   box.append(d,buttons);target.append(box)
  }
 }
@@ -560,6 +590,10 @@ async function setup(){
  keepOpen()
  theme=state.config.theme==='light'?'light':'dark'
  $('lang').value=state.config.lang
+ // Older versions saved a shared prefix. Restore it as editable per-format names.
+ const prefix=state.config.name?.trim()
+ if(prefix)for(const k in kinds)editedNames[k]=prefix+'-'+state.suffixes[k]
+ Object.assign(editedNames,state.config.output_names)
  configurePaths();setupFields();apply(state.config)
  if(state.portable&&state.diagnosis?.python)restoreFormats(state.diagnosis.formats)
  $('notify').checked=!!state.notify
@@ -578,12 +612,11 @@ async function setup(){
  $('lang').onchange=guard(async()=>{localize();await savePrefs({lang:$('lang').value})})
  for(const b of all('[data-page]'))b.onclick=()=>goPage(b.dataset.page)
  document.querySelector('.inputs').oninput=e=>{
-  if(e.target.id==='source'){$('name').value=''}
+  if(e.target.id==='source'){editedNames={};$('prefix').removeAttribute('data-key')}
   refresh()
  }
  $('pickSource').onclick=guard(()=>pick('source'))
  $('toggleSource').onclick=()=>{$('sourceField').hidden=!$('sourceField').hidden;if(!$('sourceField').hidden)$('source').focus();refresh()}
- $('autoName').onclick=()=>{$('name').value='';refresh()}
  $('openDest').onclick=guard(()=>api('open',{path:$('dest').value}))
  $('go').onclick=guard(start)
  $('forceStop').onclick=guard(()=>control({op:'force',id:last.id}))

@@ -3,6 +3,8 @@ from pathlib import Path
 from portable_paths import ROOT, HOME, OUTPUT, EDITION
 MODELS=HOME/'models'
 FORMATS={'fp8':5.41,'int8':5.41,'hq':5.41,'quality':5.81,'balanced':5.03,'compact':4.14}
+SUFFIXES=dict(fp8='FP8',int8='INT8',hq='INT8-HQ',quality='INT8-Quality',
+              balanced='W6A8-Balanced',compact='W4A8-Compact')
 CAL=[
  'A bright anime illustration of an adult cyclist in a yellow jacket, blue sky, cherry blossoms, wide angle.',
  'Photograph of an elderly potter shaping a blue vase in a sunlit workshop, subtle details, natural skin.',
@@ -29,19 +31,33 @@ def defaults():
         modes=['int8' if EDITION=='CPU' else 'hq'],action='save',compare=False,images=True,reuse=False,theme='dark',
         balanced_profile='auto',seed=8531,cfg=4.0,steps=32,size=1024,
         calsteps=12,calsize=512,rows=64,cal=CAL,tests=TEST,te=str(MODELS/'qwen3.5_9b_int8_convrot.safetensors'),
-        vae=str(MODELS/'flux2-vae.safetensors'),lang='ja',name='',baseline='',ctq_device='cpu',
+        vae=str(MODELS/'flux2-vae.safetensors'),lang='ja',name='',output_names={},baseline='',ctq_device='cpu',
         include_ctq=False,ctq_seed=8531,repeats=1,deterministic=False,allow_unverified=False)
 def stem(src):
-    return re.sub('[-_]bf16(?=_|$)','',Path(src).stem,flags=re.I)
+    return re.sub('[-_]bf16(?=[_-]|$)','',Path(src).stem,flags=re.I).rstrip('-_') or Path(src).stem
 def paths(c):
     root=Path(c['dest'])
-    name=c['name'].strip() or stem(c['source'])
-    if not re.fullmatch(r'[^<>:"/\\|?*\x00-\x1f]+',name) or name.endswith((' ','.')) or Path(name).is_reserved():
-        raise ValueError('Invalid output name / 保存名が無効です')
-    return {k:root/(name+'-'+k+'.safetensors') for k in c['modes']}
+    prefix=c['name'].strip() or stem(c['source'])  # Legacy settings store a shared prefix.
+    overrides=c.get('output_names',{})
+    files={}
+    for k in c['modes']:
+        if k not in SUFFIXES:raise ValueError('Select output / 形式を選択してください')
+        name=overrides.get(k,'').strip()
+        if name:
+            name=re.sub(r'\.safetensors$','',name,flags=re.I)
+        else:
+            name=prefix+'-'+SUFFIXES[k]
+        if not re.fullmatch(r'[^<>:"/\\|?*\x00-\x1f]+',name) or name.endswith((' ','.')) or Path(name).is_reserved():
+            raise ValueError('Invalid output name / 保存名が無効です')
+        files[k]=root/(name+'.safetensors')
+    if len({p.name.casefold() for p in files.values()})!=len(files):
+        raise ValueError('Use distinct file names / 形式ごとに異なる保存名を指定してください')
+    return files
 def normalize(values):
     c=defaults()
     c.update({k:v for k,v in values.items() if k in c})
+    if not isinstance(c['output_names'],dict) or not all(k in SUFFIXES and isinstance(v,str) for k,v in c['output_names'].items()):
+        raise ValueError('Invalid output names / 保存名が無効です')
     if c['balanced_profile'] not in ('auto','base','sft'):
         raise ValueError('Invalid Balanced profile / Balanced の保護層設定を確認してください')
     if 'action' not in values and values.get('compare'):
@@ -65,7 +81,7 @@ def normalize(values):
 # comparison as permission to save large checkpoints.
 def export_options(values):
     return {k:v for k,v in values.items() if k in
-        ('source','dest','name','modes','balanced_profile','cal','calsteps','calsize','rows','cfg','seed','te','theme','lang')}
+        ('source','dest','name','output_names','modes','balanced_profile','cal','calsteps','calsize','rows','cfg','seed','te','theme','lang')}
 
 def conversion(values,*,history=False):
     if not history and (values.get('action','save')!='save' or values.get('compare') or values.get('reuse')):
