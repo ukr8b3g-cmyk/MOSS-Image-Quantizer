@@ -64,6 +64,6 @@ def execution(c,cards,choice):
     if not g or g['total']<need:
         if simple and (not g or choice in ('auto','cpu','')):
             return dict(device='cpu',gpu='',memory=0,card=None)
-        if not g:raise ValueError('Select an NVIDIA GPU or save FP8/INT8 only / NVIDIA GPU を選ぶか、FP8・INT8 の変換保存を選んでください')
-        raise ValueError(f'GPU {g["index"]} · {g["total"]} MiB / {need} MiB required. Try FP8 or INT8 save only / 必要な空き VRAM は {need} MiB です。FP8・INT8 の変換保存も利用できます')
+        if not g:raise ValueError('Select an NVIDIA GPU or save only FP8 or INT8 ConvRot / NVIDIA GPU を選ぶか、FP8・INT8 ConvRot の変換保存を選んでください')
+        raise ValueError(f'GPU {g["index"]} · {g["total"]} MiB / {need} MiB required. Try FP8 or INT8 ConvRot export / 必要な空き VRAM は {need} MiB です。FP8・INT8 ConvRot の変換保存も利用できます')
     return dict(device='cuda',gpu=g['uuid'],memory=need,card=g)

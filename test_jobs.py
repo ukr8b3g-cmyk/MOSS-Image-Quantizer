@@ -29,7 +29,7 @@ class Jobs(unittest.TestCase):
         self.dest.mkdir()
 
     def test_output_names(self):
-        suffixes=dict(hq='INT8-HQ',quality='INT8-Quality',int8='INT8',fp8='FP8',
+        suffixes=dict(hq='INT8-HQ',quality='INT8-Quality',int8='INT8-ConvRot',fp8='FP8',
                       balanced='W6A8-Balanced',compact='W4A8-Compact')
         for src,prefix in [('moss_image_sft_bf16','moss_image_sft'),('My-SFT-BF16_00001x_','My-SFT_00001x'),
                            ('日本語-BF16-v2','日本語-v2'),('moss_image_base_bf16','moss_image_base')]:

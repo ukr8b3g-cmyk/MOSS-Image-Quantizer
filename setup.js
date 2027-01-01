@@ -90,7 +90,7 @@ function envOptions(gpu){
  const list=$('gpuChoice')
  list.replaceChildren(new Option(tr('自動（VRAM 容量を優先）|Auto (prefer more VRAM)'),'auto'),
   ...envCards.map(g=>new Option('GPU '+g.index+'  ·  '+g.name+'  ·  '+(g.total/1024).toFixed(1)+' GiB',g.uuid)),
-  new Option(tr('CPU（FP8・INT8 の変換保存）|CPU (save FP8 or INT8)'),'cpu'))
+  new Option(tr('CPU（FP8・INT8 ConvRot の変換保存）|CPU (save FP8 or INT8 ConvRot)'),'cpu'))
  if(state.portable==='CPU')list.options[0].remove()
  const match=envCards.find(x=>String(x.index)===gpu)
  if(match)gpu=match.uuid
@@ -134,10 +134,10 @@ function showDiagnosis(){
  item('Python / PyTorch',d.python,d.python?d.versions.python+' / '+d.versions.torch:null)
  if(!d.config.comfy)item(tr('内蔵エンジン|Built-in engine'),d.native,d.native?tr('ComfyUI 未使用|No ComfyUI'):null)
  else item('ComfyUI · MOSS-Image',d.features.moss,d.versions.comfy)
- item(tr('変換形式|Formats'),Object.values(d.formats).some(Boolean),Object.keys(d.formats).filter(k=>d.formats[k]).map(k=>k.toUpperCase()).join(' · '))
+ item(tr('変換形式|Formats'),Object.values(d.formats).some(Boolean),Object.keys(d.formats).filter(k=>d.formats[k]).map(names).join(' · '))
  put('diagLog',[...Object.entries(d.versions).map(([k,v])=>k+'   '+(v||'—')),...d.errors].join('\n'))
  if(!d.python)put('envStatus',tr('Python 3.10 以上、PyTorch、safetensors が必要です。|Select Python 3.10+ with PyTorch and safetensors.'))
- else if(d.low_memory)put('envStatus',tr('校正に必要な空き VRAM は最低 '+d.minimum+' MiB です。FP8・INT8 の変換保存を選んでください。|Calibration needs at least '+d.minimum+' MiB free VRAM. Choose FP8 or INT8 export.'))
+ else if(d.low_memory)put('envStatus',tr('校正に必要な空き VRAM は最低 '+d.minimum+' MiB です。FP8・INT8 ConvRot の変換保存を選んでください。|Calibration needs at least '+d.minimum+' MiB free VRAM. Choose FP8 or INT8 ConvRot export.'))
  else if(!d.config.comfy)put('envStatus',tr(d.formats.hq?'内蔵エンジンで標準プロンプトを使えます。Qwen の指定は不要です。|Built-in prompts are ready. No Qwen file required.':'利用可能な形式を表示しています。HQ 系には CUDA、対応 GPU と comfy-kitchen が必要です。|Available formats shown. HQ modes need CUDA, a compatible GPU and comfy-kitchen.'))
  else if(!d.features.moss)put('envStatus',tr('設定を保存しました。校正には MOSS 対応の ComfyUI が必要です。|Saved. Calibration needs ComfyUI with MOSS support.'))
  else if(!d.cuda)put('envStatus',tr('設定を保存しました。校正には CUDA と NVIDIA GPU が必要です。|Saved. Calibration requires CUDA and an NVIDIA GPU.'))

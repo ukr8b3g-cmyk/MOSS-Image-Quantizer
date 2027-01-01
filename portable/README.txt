@@ -11,7 +11,7 @@ Python、ComfyUI、ctq のインストールは不要です。初回診断中も
 キャリブレーションの設定は「量子化形式 → 詳細設定」で変更できます。
 MOSS-Image 専用です。Base、SFT または互換マージの BF16 ファイルを別途ご用意ください。
 
-起動時に処理環境を自動判定します。CPU では通常の INT8 と FP8 を使えます。
+起動時に処理環境を自動判定します。CPU では INT8 ConvRot と FP8 を使えます。
 全6形式には CUDA 13.0 対応ドライバーと BF16 対応 NVIDIA GPU が必要です。
 標準のキャリブレーションには空き VRAM が最低 11,500 MiB 必要です。
 目安は VRAM 16 GB、システムメモリ 32 GB です。
@@ -34,7 +34,7 @@ Drop the checkpoint onto Input model, choose a format and destination, then clic
 Edit the file name for each format. Auto name restores just that row, for example moss_image_sft-INT8-HQ.safetensors.
 Use Formats > Advanced to adjust calibration.
 Select a MOSS-Image Base, SFT or compatible merged BF16 checkpoint. No weights are included.
-The app detects your device at startup. CPU supports standard INT8 and FP8.
+The app detects your device at startup. CPU supports INT8 ConvRot and FP8.
 All six formats require a CUDA 13.0 compatible driver and a BF16-capable NVIDIA GPU. Allow at least 11,500 MiB free VRAM for standard
 calibration. Suggested configuration for calibration is 16 GB VRAM and 32 GB system RAM.
 The app remembers an existing destination and falls back to output if it goes missing.

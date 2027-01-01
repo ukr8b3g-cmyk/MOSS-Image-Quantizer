@@ -8,7 +8,7 @@ Windows で MOSS-Image の BF16 モデルを小さなファイルに変換しま
 
 ## MOSS Image Quantizer Portable の使い方
 
-**[Windows x64 ポータブル版 v1.2.1 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.1/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.1/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.1)
+**[Windows x64 ポータブル版 v1.2.2 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.2)
 
 CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロンプトの処理済みデータを同梱しています。別途用意するのは [MOSS-Image の BF16 モデル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) です。標準設定なら全6形式で ComfyUI、ctq、Qwen の追加インストールは不要です。
 
@@ -18,14 +18,14 @@ CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロン�
 
 1. 書き込みできるフォルダーに **ZIP 全体を展開**し、**`MOSS Image Quantizer.exe`** を開きます。専用画面には Microsoft Edge WebView2 Runtime を使います。利用できない場合は `Launch.cmd` でブラウザー版を起動できます。
 2. エクスプローラーから **入力モデル** に BF16 ファイルをドロップするか、**参照** で選びます。モデルは普段のフォルダーに置いたままで使えます。
-3. **量子化形式** を選びます。初めてなら対応 GPU では **INT8 HQ**、CPU では **INT8** がおすすめです。キャリブレーションの条件は **詳細設定** で別画面に開きます。
+3. **量子化形式** を選びます。初めてなら対応 GPU では **INT8 HQ**、CPU では **INT8 ConvRot** がおすすめです。キャリブレーションの条件は **詳細設定** で別画面に開きます。
 4. **保存先** を選びます。**保存名** は形式ごとに編集でき、**自動命名** でその行だけ元の候補に戻せます。右側の **出力の確認** でファイル名を確認します。**変換開始** を押し、**完了** が表示されるまで待ちます。既存ファイルは上書きしません。
 
 既定の保存先は EXE と同じ場所にある `output` です。変更したフォルダーを記憶し、次回見つからなければ `output` に戻ります。保存先は SSD または HDD を推奨します。USB メモリでは時間がかかることがあります。
 
 ### CPU と GPU の切り替え
 
-起動時に **自動** で選択します。対応 NVIDIA GPU では全6形式、CPU では通常の INT8 と FP8 を使えます。歯車の **実行環境** で CPU や特定の GPU を指定できます。完了画面と実行履歴の [変換時間](README.md#ベンチマーク) は保存時間を除きます。
+起動時に **自動** で選択します。対応 NVIDIA GPU では全6形式、CPU では INT8 ConvRot と FP8 を使えます。歯車の **実行環境** で CPU や特定の GPU を指定できます。完了画面と実行履歴の [変換時間](README.md#ベンチマーク) は保存時間を除きます。
 
 ![CPU で起動した例](docs/ui/cpu-ja.png)
 
@@ -54,7 +54,7 @@ ZIP を書き込み可能なフォルダーに展開します。起動には Win
 
 - **新しく NVIDIA 用の環境を作る**　先に [Setup-Standalone.cmd で専用環境を作ります](#comfyui-なしで全形式を使う)。
 - **必要なパッケージが入った Python がある**　そのまま起動できます。[機能ごとの準備](#機能ごとの準備)で必要なものを確認できます。
-- **CPU で変換する**　[FP8 と通常の INT8](#comfyui-なしで-cpu-変換する場合) が使えます。モデル分析だけなら初回設定を後回しにできます。
+- **CPU で変換する**　[FP8 と INT8 ConvRot](#comfyui-なしで-cpu-変換する場合) が使えます。モデル分析だけなら初回設定を後回しにできます。
 
 1. `Launch.cmd` をダブルクリックします。初期表示は日本語・ダークです。右上で言語とテーマを変更できます。
 2. **実行環境 → 実行方式** で **ComfyUI なし（標準プロンプト）** を選びます。**ComfyUI フォルダー** は空欄で構いません。
@@ -101,7 +101,7 @@ Set-Location MOSS-Image-Quantizer
 
 ### ComfyUI なしで CPU 変換する場合
 
-処理用 Python に下表のパッケージが入っていれば、デバイスを **CPU** にして通常の FP8・INT8 を選べます。テキストエンコーダーとキャリブレーションは不要です。
+処理用 Python に下表のパッケージが入っていれば、デバイスを **CPU** にして FP8・INT8 ConvRot を選べます。テキストエンコーダーとキャリブレーションは不要です。
 
 ### 機能ごとの準備
 
@@ -109,7 +109,7 @@ Set-Location MOSS-Image-Quantizer
 |---|---|
 | 起動・履歴・モデル分析 | Windows、Python 3.10 以降、ブラウザー |
 | FP8 保存 | E4M3FN 対応 PyTorch、safetensors 0.8.0 以降、NumPy。CPU 対応 |
-| 通常の INT8 保存 | PyTorch、safetensors 0.8.0 以降、NumPy、packaging、行単位 INT8 と ConvRot に対応した comfy-kitchen。CPU 対応 |
+| INT8 ConvRot 保存 | PyTorch、safetensors 0.8.0 以降、NumPy、packaging、行単位 INT8 と ConvRot に対応した comfy-kitchen。CPU 対応 |
 | INT8 HQ・Quality | NVIDIA GPU、BF16 と RMSNorm 対応の CUDA 版 PyTorch、safetensors 0.8.0 以降、NumPy、packaging、ConvRot・RMS AdaLN・split-half RoPE 対応の comfy-kitchen |
 | Balanced・Compact | HQ の環境に加え、comfy-kitchen の W6A8 対応。Compact では W4A8 対応も必要 |
 | 独自プロンプト | さらに MOSS と選択した形式に対応する ComfyUI、Pillow、[Qwen3.5-9B](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders) |
@@ -118,7 +118,7 @@ Set-Location MOSS-Image-Quantizer
 
 1. **入力モデル** の **参照** または **履歴と検出モデル** から MOSS-Image の BF16 ファイルを選びます。環境を再診断しても入力は切り替わりません。フルパス入力と Launch.cmd へのドロップも使えます。デスクトップ版ではドロップしたファイルのパスを Windows から直接受け取ります。ブラウザー版のドロップでは、登録済みのフォルダーや履歴を照合し、特定できない場合はエクスプローラーで選択中の同名ファイルを確認します。場所が分からないときは選択画面が開きます。よく使うフォルダーは歯車の「モデルフォルダー」に登録できます。モデル全体の転送やコピーは行いません。
 2. **量子化形式** を選びます。複数選択の場合はキャリブレーションと共通の変換を再利用します。**プリセット** には形式、Balanced の保護層設定、キャリブレーション条件を保存します。適用しても入力と保存先は変わりません。
-3. **保存先** を指定します。フォルダー選択、パス入力、履歴、既定の保存先、入力と同じ場所から選べます。**保存名** には入力モデル名と形式が入ります。たとえば、moss_image_sft_bf16.safetensors で INT8 HQ を選ぶと、moss_image_sft-INT8-HQ になります。形式名を含めて自由に編集できます。拡張子 .safetensors は自動で付きます。複数の形式を選んだ場合は行ごとに別の名前を付けてください。
+3. **保存先** を指定します。フォルダー選択、パス入力、履歴、既定の保存先、入力と同じ場所から選べます。**保存名** には入力モデル名と形式が入ります。たとえば、moss_image_sft_bf16.safetensors で INT8 ConvRot を選ぶと、moss_image_sft-INT8-ConvRot になります。形式名を含めて自由に編集できます。拡張子 .safetensors は自動で付きます。複数の形式を選んだ場合は行ごとに別の名前を付けてください。
 4. **出力の確認** でファイル名と容量を確認し、**変換開始** を押します。複数の処理をキューに追加できます。進捗は全体と現在の工程に分けて表示します。
 
 **実行履歴 → 設定を再利用** では現在の入力ファイルと形式ごとに編集した保存名を維持します。保存先は履歴から復元されるため、開始前に確認してください。
@@ -128,13 +128,13 @@ Set-Location MOSS-Image-Quantizer
 | 形式 | 対象 | 容量の目安 |
 |---|---|---:|
 | FP8 | 168層を E4M3FN、テンソル単位でスケーリング | 5.41 GB |
-| INT8 | 行単位 INT8、ConvRot-256、最近傍丸め | 5.41 GB |
+| INT8 ConvRot | 行単位 INT8、ConvRot-256、最近傍丸め | 5.41 GB |
 | INT8 HQ | 168層を行単位 INT8、ConvRot-256、GPTQ | 5.41 GB |
 | INT8 Quality | proj.o 42層を BF16、残り126層を HQ | 5.81 GB |
 | W6A8 Balanced | proj.o の12層を BF16、ffn_up_gate を W6A8 g64、残り114層を HQ | 5.03 GB |
 | W4A8 Compact | qkv を W6A8 g64、ffn_up_gate を W4A8 g32、残り84層を HQ | 4.14 GB |
 
-42ブロックの qkv、o、ffn_up_gate、ffn_down のみを対象にし、text_embedder などは保持します。通常の INT8 は本ツールの実装です。変換対象は入力キーの接頭辞に合わせます。
+42ブロックの qkv、o、ffn_up_gate、ffn_down のみを対象にし、text_embedder などは保持します。INT8 ConvRot は本ツールの実装です。変換対象は入力キーの接頭辞に合わせます。
 
 HQ はキャリブレーション中の序盤・中盤・終盤から各線形層に入る行を取り、重みと入力に同じ回転を適用します。入力の二次モーメント行列に対角平均の1%を加え、128列ずつ GPTQ で補正します。CUDA Graph を層の形状ごとに再利用します。W6/W4 部分は comfy-kitchen の標準量子化です。NekoPatsu 氏の SafeD008 と同じ結果を保証するものではありません。
 

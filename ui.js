@@ -81,7 +81,7 @@ const phases={
 const kinds={
  hq:['INT8 HQ','GPTQ で誤差を補正|GPTQ error compensation'],
  quality:['INT8 Quality','出力投影42層を BF16 で保持|Keep 42 attention outputs in BF16'],
- int8:['INT8','ConvRot・行単位スケール|ConvRot · per-row scaling'],
+ int8:['INT8 ConvRot','行単位スケール・最近傍丸め|Per-row scaling · nearest rounding'],
  fp8:['FP8','E4M3・テンソル単位スケール|E4M3 · per-tensor scaling'],
  balanced:['W6A8 Balanced','6bit と INT8 を併用、12層を保護|6-bit and INT8, protect 12 layers'],
  compact:['W4A8 Compact','4bit・6bit・INT8 で軽量化|4, 6 and 8 bits for smaller files']
@@ -342,7 +342,7 @@ function drawGpu(g){
  const automatic=state.environment.gpu==='auto'&&state.diagnosis?.python&&!state.diagnosis.cuda
  if(cpu||automatic){
   put('gpuName','CPU')
-  put('gpuStats',tr(cpu?'FP8・INT8 の変換保存|FP8 and INT8 export':'CUDA を利用できないため、FP8・INT8 は CPU で保存できます。|CUDA unavailable. CPU export supports FP8 and INT8.'))
+  put('gpuStats',tr(cpu?'FP8・INT8 ConvRot の変換保存|FP8 and INT8 ConvRot export':'CUDA を利用できないため、FP8・INT8 ConvRot は CPU で保存できます。|CUDA unavailable. CPU export supports FP8 and INT8 ConvRot.'))
   return
  }
  if(!g){put('gpuName','GPU');put('gpuStats',tr('情報を取得中、または利用不可|Waiting for GPU information'));return}

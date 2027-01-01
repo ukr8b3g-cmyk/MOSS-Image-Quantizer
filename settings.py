@@ -3,7 +3,7 @@ from pathlib import Path
 from portable_paths import ROOT, HOME, OUTPUT, EDITION
 MODELS=HOME/'models'
 FORMATS={'fp8':5.41,'int8':5.41,'hq':5.41,'quality':5.81,'balanced':5.03,'compact':4.14}
-SUFFIXES=dict(fp8='FP8',int8='INT8',hq='INT8-HQ',quality='INT8-Quality',
+SUFFIXES=dict(fp8='FP8',int8='INT8-ConvRot',hq='INT8-HQ',quality='INT8-Quality',
               balanced='W6A8-Balanced',compact='W4A8-Compact')
 CAL=[
  'A bright anime illustration of an adult cyclist in a yellow jacket, blue sky, cherry blossoms, wide angle.',

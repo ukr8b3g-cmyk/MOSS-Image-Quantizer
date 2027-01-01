@@ -40,7 +40,7 @@ summary{cursor:pointer;margin-top:8px}
 <script>
 const d=__DATA__, $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v
 const tr=(ja,en)=>$('lang').value==='ja'?ja:en
-const names={bf16:'BF16',ctq:'ctq INT8',hq:'INT8 HQ',quality:'INT8 Quality',int8:'INT8',fp8:'FP8',balanced:'W6A8 Balanced',compact:'W4A8 Compact'}
+const names={bf16:'BF16',ctq:'ctq INT8',hq:'INT8 HQ',quality:'INT8 Quality',int8:'INT8 ConvRot',fp8:'FP8',balanced:'W6A8 Balanced',compact:'W4A8 Compact'}
 if(d.ctq_device==='existing')names.ctq='INT8'
 const modes=Array.from(new Set(d.records.map(r=>r.mode)))
 const query=new URLSearchParams(location.search),hasImages=d.records.every(r=>!!r.file)

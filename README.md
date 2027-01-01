@@ -4,7 +4,7 @@
 
 **A portable Windows desktop app for MOSS-Image.** Drop in a Base, SFT or compatible merged BF16 checkpoint and create a smaller `.safetensors` file. The original stays intact. A 10.16 GB official checkpoint becomes about **5.41 GB with INT8 HQ** or **4.14 GB with Compact**.
 
-**[Download Portable v1.2.1 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.1/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.1/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.1)
+**[Download Portable v1.2.2 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.2)
 
 One ZIP for CPU and NVIDIA. Python, PyTorch and the standard calibration prompts are included. You supply the [MOSS-Image BF16 model](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models). With the standard prompts, all six formats work without a separate ComfyUI, ctq or Qwen installation.
 
@@ -16,7 +16,7 @@ One ZIP for CPU and NVIDIA. Python, PyTorch and the standard calibration prompts
 
 1. Extract the **entire ZIP** to a writable folder. Double-click **`MOSS Image Quantizer.exe`**. Choose English at the top right. The desktop window uses Microsoft Edge WebView2 Runtime. If it is unavailable, `Launch.cmd` opens the browser edition.
 2. Drag a BF16 file from Explorer onto **Input model**, or select **Browse**. You can leave the file in your existing model folder.
-3. Choose a format. Start with **INT8 HQ** on a compatible NVIDIA GPU or **INT8** on CPU. **Advanced** opens calibration settings in a separate dialog.
+3. Choose a format. Start with **INT8 HQ** on a compatible NVIDIA GPU or **INT8 ConvRot** on CPU. **Advanced** opens calibration settings in a separate dialog.
 4. Choose **Destination**. Edit each **File name** as needed. **Auto name** restores the suggested name for that row. Check the names in **Output summary**. Select **Convert** and wait for **Complete**. Existing files are never overwritten.
 
 The default folder is `output` next to the EXE. The app remembers your last folder and returns to `output` if that folder is unavailable. An SSD or hard drive is recommended. USB flash drives can take longer.
@@ -25,14 +25,14 @@ The default folder is `output` next to the EXE. The app remembers your last fold
 
 | Device | Available formats | First launch |
 |---|---|---|
-| CPU | INT8, FP8 | INT8 |
+| CPU | INT8 ConvRot, FP8 | INT8 ConvRot |
 | Compatible NVIDIA GPU | All six formats | INT8 HQ |
 
 **Auto** checks the hardware at startup. You can select CPU or a specific GPU in **Environment**. For the four calibration formats, we recommend 16 GB of VRAM, BF16 support, a CUDA 13.0 compatible driver and 32 GB of system RAM. Standard calibration needs at least 11,500 MiB free VRAM. On some GPUs only INT8 and FP8 are available.
 
 **Conversion time** in the completion panel and **History** runs from job start to the first save. This includes initialization, any GPU availability check and calibration when required. It excludes writing the files. When several formats share a run, the time covers the whole batch.
 
-**Standard INT8 conversion, excluding save time** · Official MOSS-Image Base BF16 (10.16 GB), same Windows PC and bundled runtime, one run per device. Standard INT8 skips calibration.
+**INT8 ConvRot conversion, excluding save time** · Official MOSS-Image Base BF16 (10.16 GB), same Windows PC and bundled runtime, one run per device. INT8 ConvRot skips calibration.
 
 | Processor | Conversion time |
 |---|---:|
@@ -42,7 +42,7 @@ The default folder is `output` next to the EXE. The app remembers your last fold
 <details>
 <summary>See the CPU interface</summary>
 
-![CPU mode with INT8 and FP8](docs/ui/cpu-en.png)
+![CPU mode with INT8 ConvRot and FP8](docs/ui/cpu-en.png)
 
 </details>
 
@@ -54,7 +54,7 @@ The default folder is `output` next to the EXE. The app remembers your last fold
 | Keep all 42 attention outputs in BF16 | INT8 Quality | 5.81 GB |
 | Keep 12 attention outputs in BF16 and use 6-bit weights for part of the model | W6A8 Balanced | 5.03 GB |
 | Get the smallest file by mixing 4, 6 and 8-bit weights | W4A8 Compact | 4.14 GB |
-| Export on CPU or skip calibration | FP8 or standard INT8 | 5.41 GB each |
+| Export on CPU or skip calibration | FP8 or INT8 ConvRot | 5.41 GB each |
 
 Only **W6A8 Balanced** shows [Balanced layer protection](README.en.md#balanced-layer-protection). Leave **Auto** selected for a renamed file or a merge. The app checks the file contents against the official Base and SFT checkpoints. If neither matches, it measures which 12 outputs change the prediction most. Choose **Base** or **SFT** to reuse a fixed selection. Your input and file name prefix stay unchanged.
 
@@ -82,7 +82,7 @@ Each column represents one block. This Balanced export retains 12 attention outp
 
 ## Image comparisons
 
-These 1024 × 1024 images were generated separately in ComfyUI. The app converts and analyzes checkpoints. The ctq examples use [convert_to_quant](https://github.com/silveroxides/convert_to_quant). The app’s standard INT8 uses its own implementation. Higher PSNR means closer pixel agreement with the BF16 reference for that row.
+These 1024 × 1024 images were generated separately in ComfyUI. The app converts and analyzes checkpoints. The ctq examples use [convert_to_quant](https://github.com/silveroxides/convert_to_quant). The app’s INT8 ConvRot uses its own implementation. Higher PSNR means closer pixel agreement with the BF16 reference for that row.
 
 Select an image to open the original 1024 × 1024 PNG. Each row uses the same prompt and seed. Compare within a row because Base and SFT have different reference images.
 
@@ -126,7 +126,7 @@ In the **Base** row, compare the shape of the spout and the knob on the lid acro
 
 **MOSS-Image 専用の Windows デスクトップアプリです。** 公式 Base・SFT や互換マージの BF16 モデルを選ぶと、元のファイルを残したまま、小さな `.safetensors` を作れます。公式モデルの約 10.16 GB が、**INT8 HQ で約 5.41 GB、Compact で約 4.14 GB** になります。
 
-**[Windows x64 ポータブル版 v1.2.1 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.1/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.1/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.1)
+**[Windows x64 ポータブル版 v1.2.2 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.2/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.2)
 
 CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロンプトの処理済みデータを同梱しています。別途用意するのは [MOSS-Image の BF16 モデル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) です。標準設定なら全6形式で ComfyUI、ctq、Qwen の追加インストールは不要です。
 
@@ -138,7 +138,7 @@ CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロン�
 
 1. 書き込みできるフォルダーに **ZIP 全体を展開**し、**`MOSS Image Quantizer.exe`** を開きます。専用画面には Microsoft Edge WebView2 Runtime を使います。利用できない場合は `Launch.cmd` でブラウザー版を起動できます。
 2. エクスプローラーから **入力モデル** に BF16 ファイルをドロップするか、**参照** で選びます。モデルは普段のフォルダーに置いたままで使えます。
-3. **量子化形式** を選びます。初めてなら対応 GPU では **INT8 HQ**、CPU では **INT8** がおすすめです。キャリブレーションの条件は **詳細設定** で別画面に開きます。
+3. **量子化形式** を選びます。初めてなら対応 GPU では **INT8 HQ**、CPU では **INT8 ConvRot** がおすすめです。キャリブレーションの条件は **詳細設定** で別画面に開きます。
 4. **保存先** を選びます。**保存名** は形式ごとに編集でき、**自動命名** でその行だけ元の候補に戻せます。右側の **出力の確認** でファイル名を確認します。**変換開始** を押し、**完了** が表示されるまで待ちます。既存ファイルは上書きしません。
 
 既定の保存先は EXE と同じ場所にある `output` です。変更したフォルダーを記憶し、次回見つからなければ `output` に戻ります。保存先は SSD または HDD を推奨します。USB メモリでは時間がかかることがあります。
@@ -147,14 +147,14 @@ CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロン�
 
 | 処理環境 | 使用できる形式 | 初回の選択 |
 |---|---|---|
-| CPU | INT8、FP8 | INT8 |
+| CPU | INT8 ConvRot、FP8 | INT8 ConvRot |
 | 対応 NVIDIA GPU | 全6形式 | INT8 HQ |
 
 起動時に **自動** で判定します。歯車の **実行環境** から CPU や特定の GPU も指定できます。キャリブレーションを使う4形式の推奨環境は、BF16 対応の NVIDIA GPU（VRAM 16 GB）、CUDA 13.0 対応ドライバー、メインメモリ 32 GB です。標準設定では空き VRAM が最低 11,500 MiB 必要です。GPU の仕様によっては INT8 と FP8 のみ利用できます。
 
 完了画面と **実行履歴** の **変換時間** は、処理開始から最初の保存に入るまでです。環境の初期化、GPU の空き確認、必要に応じてキャリブレーションを含み、ファイルの書き込みは除きます。複数形式を同時に選んだ場合は一括処理の時間です。
 
-**通常の INT8 への変換時間（保存時間を除く）**。公式 MOSS-Image Base BF16（10.16 GB）を、同じ Windows PC と同梱環境で各1回変換しました。通常の INT8 はキャリブレーションを行いません。
+**INT8 ConvRot への変換時間（保存時間を除く）**。公式 MOSS-Image Base BF16（10.16 GB）を、同じ Windows PC と同梱環境で各1回変換しました。INT8 ConvRot はキャリブレーションを行いません。
 
 | 使用した機器 | 変換時間 |
 |---|---:|
@@ -164,7 +164,7 @@ CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロン�
 <details>
 <summary>CPU で起動した画面を見る</summary>
 
-![CPU で選べる通常の INT8 と FP8](docs/ui/cpu-ja.png)
+![CPU で選べる INT8 ConvRot と FP8](docs/ui/cpu-ja.png)
 
 </details>
 
@@ -176,7 +176,7 @@ CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロン�
 | 注意機構の出力42層をすべて BF16 に残したい | INT8 Quality | 5.81 GB |
 | 重要な12層を BF16 に残し、一部を 6bit にして容量を抑えたい | W6A8 Balanced | 5.03 GB |
 | 4・6・8bit を組み合わせて最も小さくしたい | W4A8 Compact | 4.14 GB |
-| CPU で変換したい、またはキャリブレーションを省きたい | FP8 または通常の INT8 | 各 5.41 GB |
+| CPU で変換したい、またはキャリブレーションを省きたい | FP8 または INT8 ConvRot | 各 5.41 GB |
 
 **W6A8 Balanced** を選ぶと[保護層の設定](README.ja.md#balanced-の保護層)が表示されます。ファイル名を変えたモデルやマージ版も、まずは **自動** で使えます。中身が公式 Base・SFT と一致しなければ、量子化したときに結果が変わりやすい12層を調べます。残す層を固定したいときだけ **Base** または **SFT** を選びます。入力モデルと保存名は変わりません。
 
@@ -204,7 +204,7 @@ HQ・Quality・Balanced・Compact では、標準の4文を使って、変換対
 
 ### 生成画像の比較
 
-作例は ComfyUI で別途生成した 1024 × 1024 の画像です。このアプリの機能はモデル変換と分析です。比較用の ctq INT8 は [convert_to_quant](https://github.com/silveroxides/convert_to_quant) で作成しました。アプリの通常の INT8 は独自実装です。画像下の PSNR は、同じ行の BF16 画像と画素の値が近いほど高くなります。
+作例は ComfyUI で別途生成した 1024 × 1024 の画像です。このアプリの機能はモデル変換と分析です。比較用の ctq INT8 は [convert_to_quant](https://github.com/silveroxides/convert_to_quant) で作成しました。アプリの INT8 ConvRot は独自実装です。画像下の PSNR は、同じ行の BF16 画像と画素の値が近いほど高くなります。
 
 画像をクリックすると原寸の PNG を開けます。同じ行はプロンプトとシードが共通です。Base と SFT は基準画像が異なるため、それぞれの行で見比べてください。
 
