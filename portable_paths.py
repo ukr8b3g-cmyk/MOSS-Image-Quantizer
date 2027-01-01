@@ -70,7 +70,7 @@ def map_paths(values, transform):
         if key in result:
             result[key] = transform(result[key])
     for key in ('recent', 'destinations'):
-        if key in result:
+        if key in result and isinstance(result[key],list):
             result[key] = [p for v in result[key] if (p := transform(v))]
     for key in ('config', 'environment', 'runtime'):
         if isinstance(result.get(key), dict):
@@ -83,7 +83,7 @@ def restore(config):
     if not EDITION:
         return config
     for key in ('source', 'te'):
-        if config.get(key) and not Path(config[key]).is_file():
+        if not config.get(key) or not Path(config[key]).is_file():
             config[key] = ''
             if key == 'source':
                 config['name'] = ''

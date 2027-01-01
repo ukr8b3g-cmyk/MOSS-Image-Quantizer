@@ -28,6 +28,56 @@ class Jobs(unittest.TestCase):
         self.dest=Path(self.c['dest'])
         self.dest.mkdir()
 
+    def test_saved_output_is_not_an_unrelated_collision(self):
+        c=conversion(self.c,history=True)
+        path=paths(c)['hq']
+        script=self.root/'worker.py'
+        script.write_text("""import json,sys
+from pathlib import Path
+folder=Path(sys.argv[1])
+p=Path(json.loads((folder/'config.json').read_text(encoding='utf8'))['dest'])/'moss_image_base-INT8-HQ.safetensors'
+p.write_bytes(b'saved')
+print('@'+json.dumps(['save',1,1,p.name]))
+print('@'+json.dumps([folder.name,1,1,str(p.parent)]))
+""",encoding='utf8')
+        with patch.multiple(app,ROOT=self.root,current=None,pending=[],saved_outputs={}):
+            for stage in ('error','cancelled','done'):
+                job=dict(folder=self.root/stage,active=True,c=c,runtime=dict(python=sys.executable,comfy='',gpu=''),
+                         progress=Progress(c,plan(c)))
+                app.execute(job)
+                self.assertEqual(job['progress'].event[0],stage)
+                info=app.check(c)
+                if stage!='done':
+                    self.assertIn('Already exists',info['problem'])
+                    path.unlink()
+            self.assertTrue(info['saved'] and info['files']['hq']['saved'])
+            self.assertNotIn('problem',info)
+            with self.assertRaises(FileExistsError):app.start(c)
+            self.assertNotIn('problem',app.check(dict(c,output_names={'hq':'next'})))
+            other=dict(c,source=str(self.root/'moss_image_sft_bf16.safetensors'),output_names={'hq':path.stem})
+            self.assertIn('Already exists',app.check(other)['problem'])
+            multi=dict(c,modes=['hq','quality'])
+            second=paths(multi)['quality']
+            second.write_bytes(b'other')
+            self.assertIn(second.name,app.check(multi)['problem'])
+            self.assertNotIn(path.name,app.check(multi)['problem'])
+            path.write_bytes(b'replacement')
+            self.assertIn('Already exists',app.check(c)['problem'])
+            path.unlink()
+            self.assertNotIn('problem',app.check(c))
+
+    def test_history_isolates_invalid_records_and_presets(self):
+        for name,state in [('bad',None),('ok',{'state':'done'}),('broken',{})]:
+            folder=app.RUNS/name
+            folder.mkdir(parents=True)
+            write_json(folder/'config.json',self.c if name!='broken' else {'modes':'hq'})
+            write_json(folder/'state.json',state)
+        self.assertEqual([x['id'] for x in app.history()],['ok'])
+        with patch.object(app,'TEST',True),patch.dict(app.prefs,presets={}):
+            for bad in ({'rows':None},{'seed':-1},{'cfg':False},{'modes':[]},{'cal':['']}):
+                with self.assertRaises(ValueError):app.preferences(dict(preset='invalid',config=bad))
+            self.assertEqual(app.prefs['presets'],{})
+
     def test_output_names(self):
         suffixes=dict(hq='INT8-HQ',quality='INT8-Quality',int8='INT8-ConvRot',fp8='FP8',
                       balanced='W6A8-Balanced',compact='W4A8-Compact')
@@ -40,7 +90,7 @@ class Jobs(unittest.TestCase):
         self.assertEqual(paths(c)['hq'].name,'手動-INT8-HQ-v2.safetensors')
         self.assertEqual(paths(c)['fp8'].name,'Copy.safetensors')
         self.assertEqual(paths(c)['quality'].name,'moss_image_base-INT8-Quality.safetensors')
-        for name in ('../outside','C:\\outside','bad*','CON','.safetensors','bad.','COPY'):
+        for name in ('../outside','C:\\outside','bad*','CON','.safetensors','bad.','COPY','長'*244,'🌱'*122):
             with self.subTest(name=name),self.assertRaises(ValueError):
                 paths(dict(c,output_names={'hq':name,'fp8':'copy.safetensors'}))
 
@@ -305,6 +355,7 @@ time.sleep(60)
             c=normalize(dict(self.c,action='save',lang='en',theme='light',output_names={'hq':'編集済み'}))
             self.assertFalse(app.RUNS.exists())
             key=app.start(c)
+            self.assertTrue(app.check(c)['reserved'])
             expected=self.dest/'編集済み.safetensors'
             self.assertEqual(app.pending[0]['outputs'],{expected.resolve()})
             self.assertEqual(paths(read_json(app.DATA)['config'])['hq'],expected)
@@ -313,6 +364,7 @@ time.sleep(60)
             self.assertEqual(app.prefs['destinations'][0],str(self.dest))
             with self.assertRaises(ValueError):app.start(c)
             app.control(dict(op='remove',id=key))
+            self.assertNotIn('reserved',app.check(c))
             self.assertEqual(app.pending,[])
 
     def test_legacy_comparison_is_not_executed(self):

@@ -84,8 +84,10 @@ class Test(unittest.TestCase):
                 return open_weights(path)
             with patch.dict(os.environ,MOSS_SAVE_DIR=str(stage)),patch.object(codec,'inspect',return_value=''), \
                  patch.object(codec,'save_file',side_effect=write), \
-                 patch.object(codec,'open_weights',side_effect=reopen):
+                 patch.object(codec,'open_weights',side_effect=reopen), \
+                 patch.object(codec,'verify_candidate') as verify:
                 codec.export({'source':str(src)},outputs,{},[],lambda *args:None,device='cpu')
+            self.assertEqual([call.args[1] for call in verify.call_args_list],list(outputs))
             self.assertEqual(len(stores),2)
             for mode,file in outputs.items():
                 with open_weights(file) as f:
@@ -95,6 +97,50 @@ class Test(unittest.TestCase):
                     self.assertTrue(t.equal(f.get_tensor('other'),t.ones(2)))
                     expected=encode(w,mode,None,{})['weight']
                     self.assertTrue(t.equal(f.get_tensor('layers.0.proj.o.weight').float(),expected.float()))
+
+    @unittest.skipUnless(t,'Needs PyTorch, safetensors and comfy-kitchen')
+    def test_export_verifies_every_projection_before_rename(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from unittest.mock import patch
+        from safetensors.torch import save_file
+        import analysis,codec
+        from settings import FORMATS
+        t.manual_seed(71)
+        with TemporaryDirectory() as tmp:
+            src=Path(tmp)/'Test-bf16.safetensors'
+            shapes={key:(16,256) for key in analysis.SHAPES}
+            cal={(i,k):t.randn(64,256) for i in range(42) for k in shapes}
+            original={f'layers.{i}.proj.{k}.weight':t.randn(*shapes[k],dtype=t.bfloat16) for i,k in cal}
+            save_file(original,str(src))
+            c=dict(defaults(),source=str(src),dest=tmp,modes=list(FORMATS))
+            files=paths(c)
+            with patch.dict(analysis.SHAPES,shapes),patch.object(codec,'inspect',return_value=''):
+                counts=codec.export(c,files,cal,list(range(12)),lambda *event:None,device='cpu')
+                for m,p in files.items():
+                    data=codec.verify_candidate(p,m)
+                    self.assertEqual(data['counts'],counts[m])
+                    self.assertEqual(len(data['layers']),168)
+                with open_weights(files['hq']) as h,open_weights(files['quality']) as q,open_weights(files['int8']) as normal:
+                    for k,v in original.items():
+                        self.assertTrue(t.equal(q.get_tensor(k),v if '.proj.o.' in k else h.get_tensor(k)))
+                        self.assertFalse(t.equal(h.get_tensor(k),normal.get_tensor(k)))
+                bad=Path(tmp)/'invalid.safetensors'
+                def corrupt(data,path,metadata):
+                    del data['layers.41.proj.o.weight_scale']
+                    save_file(data,path,metadata=metadata)
+                with patch.object(codec,'save_file',side_effect=corrupt),self.assertRaises(ValueError):
+                    codec.export(c,{'int8':bad},{},[],lambda *event:None,device='cpu')
+                self.assertFalse(bad.exists())
+                self.assertFalse(list(Path(tmp).glob('.moss-*')))
+
+    @unittest.skipUnless(t,'Needs PyTorch, safetensors and comfy-kitchen')
+    def test_invalid_calibration(self):
+        w=t.ones(2,256)
+        for rows in (t.empty(0,256),t.ones(1,128),t.full((1,256),float('nan'))):
+            self.assertRaisesRegex(ValueError,'Invalid calibration',gptq,w,rows,{})
+        self.assertRaises(ValueError,mode_for,'unknown',0,'o',[])
+        self.assertRaises(ValueError,encode,w,'unknown',None,{})
 
     @unittest.skipUnless(t,'Needs PyTorch, safetensors and comfy-kitchen')
     def test_gptq(self):

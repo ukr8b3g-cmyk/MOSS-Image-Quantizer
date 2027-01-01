@@ -60,6 +60,15 @@ class Cases(unittest.TestCase):
         self.assertRaisesRegex(ValueError,'Wrong reference',baseline.verify_control,self.hq)
         self.assertRaisesRegex(ValueError,'Preset mismatch',layouts.verify_candidate,self.hq,'int8')
 
+    def test_saved_int8_requires_rotation_and_float_row_scales(self):
+        model(self.hq,quant=True,meta={'preset':'hq'})
+        raw=self.hq.read_bytes()
+        for before,after in [(b'"convrot": true',b'"convrot":false'),(b'"per_row": true',b'"per_row":false'),
+                             (b'"dtype": "F32"',b'"dtype": "I32"')]:
+            self.assertIn(before,raw)
+            self.hq.write_bytes(raw.replace(before,after,1))
+            self.assertRaisesRegex(ValueError,'Layer format mismatch',layouts.verify_candidate,self.hq,'hq')
+
     def test_legacy_candidate_and_external_must_be_explicit(self):
         model(self.ref,quant=True)
         model(self.hq,quant=True,meta={'preset':'hq'})

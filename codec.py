@@ -5,7 +5,7 @@ from collections import Counter
 import torch as t
 from safetensors import safe_open
 from safetensors.torch import save_file
-from layouts import mode_for,PRECISIONS,format_metadata
+from layouts import mode_for,PRECISIONS,format_metadata,verify_candidate
 from proof import recipe,sha256
 from tracking import write_count
 from baseline import inspect
@@ -59,6 +59,8 @@ class Panel:
 
 def gptq(rot,rows,panels,block=128):
     # Float32 Hessian with diagonal damping. No K x K matrix is retained across layers.
+    if rows.ndim!=2 or not len(rows) or rows.shape[1]!=rot.shape[1] or not t.isfinite(rows.float().abs().amax()):
+        raise ValueError('Invalid calibration inputs / キャリブレーションの入力が不正です')
     x=rotate(rows)
     h=x.T@x/len(x)
     h.diagonal().add_(h.diagonal().mean().clamp_min(1e-12)*0.01)
@@ -89,7 +91,7 @@ def encode(w,fmt,rows,panels):
         a,s=gptq(z,rows,panels) if fmt=='hq' else q.quantize_int8_rowwise(z)
         data=dict(weight=a,weight_scale=s)
         meta=dict(format='int8_tensorwise',convrot=True,convrot_groupsize=256)
-    else:
+    elif fmt in ('w4','w6'):
         from comfy_kitchen.backends.eager import w4a8_int8 as low
         bits,g=(6,64) if fmt=='w6' else (4,32)
         packed,rel,ch,corr,book=low.quantize_w4a8_int8_weight(w.float(),group_size=g,bits=bits,codebook=bits==4)
@@ -98,6 +100,7 @@ def encode(w,fmt,rows,panels):
         if corr is not None:raise ValueError('unexpected asymmetric correction')
         meta=dict(format='w6a8_int8' if bits==6 else 'asym_w4a8_int8',group_size=g,
                   convrot_groupsize=256,symmetric=True,codebook=book is not None)
+    else:raise ValueError('Unknown encoding / 不明な量子化方式です')
     data['comfy_quant']=t.tensor(list(json.dumps(meta).encode()),dtype=t.uint8)
     return {k:v.contiguous().cpu() for k,v in data.items()}
 
@@ -150,6 +153,8 @@ def export(c,outputs,calibration,protect,progress,device='cuda',created=None,sou
                 with open_weights(tmp) as r:
                     if set(r.keys())!=expected:raise ValueError('Incomplete file')
                     if r.metadata()!=meta:raise ValueError('Model metadata mismatch / 保存したモデルのメタデータが一致しません')
+                # Verify actual projection types and Comfy settings before publishing the file.
+                verify_candidate(tmp,mode)
                 if cancel:cancel()
                 if os.path.lexists(path):raise FileExistsError(path)
                 tmp.rename(path)

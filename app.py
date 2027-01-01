@@ -2,12 +2,13 @@
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).absolute().parent))
-from settings import ROOT, MODELS, FORMATS, SUFFIXES, defaults, normalize, paths, conversion, export_options
+from settings import ROOT, MODELS, FORMATS, SUFFIXES, defaults, normalize, paths, conversion, export_options, validate_options
 import environment,devices
 import portable_paths as portable
 from analysis import analyze
 from report import document
 from jobs import plan,read_json,write_json
+from proof import stamp
 from tracking import Progress,Gpu
 import tempfile,secrets,threading,subprocess,webbrowser,time,datetime,os,re,json,hashlib
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
@@ -26,12 +27,20 @@ gpu=Gpu()
 try:
     prefs={} if TEST or not DATA.is_file() else portable.map_paths(read_json(DATA),portable.unpack)
     if not isinstance(prefs,dict):prefs={}
-    config=portable.restore(conversion(prefs.get('config',prefs),history=True))
 except (OSError,ValueError,TypeError,AttributeError):
     prefs={}
+try:
+    config=portable.restore(conversion(prefs.get('config',prefs),history=True))
+    validate_options(config)
+except (OSError,ValueError,TypeError,AttributeError):
     config=defaults()
 config.update({k:prefs[k] for k in ('lang','theme') if k in prefs})
+if config['lang'] not in ('ja','en'):config['lang']='ja'
 config['allow_unverified']=False
+for key in ('recent','destinations'):
+    values=prefs.get(key)
+    prefs[key]=[v for v in values if isinstance(v,str) and v] if isinstance(values,list) else []
+if not isinstance(prefs.get('presets'),dict):prefs['presets']={}
 saved=prefs.get('environment')
 if not isinstance(saved,dict):saved=None
 envcfg,choices=environment.initial(saved)
@@ -45,7 +54,7 @@ if portable.EDITION:
     if model_root and not Path(model_root).is_dir():model_root=''
 models=environment.model_candidates(envcfg['comfy'],model_root)
 # A detected file is a suggestion, never an implicit replacement for a saved input.
-if not portable.EDITION and not Path(config['te']).is_file() and (not prefs.get('config',{}).get('te') or config['te']==defaults()['te']):
+if not portable.EDITION and not Path(config['te']).is_file() and (not isinstance(prefs.get('config'),dict) or not prefs['config'].get('te') or config['te']==defaults()['te']):
     config['te']=next(iter(models['te']),'')
 if '--file' in sys.argv and sys.argv.index('--file')+1<len(sys.argv):
     path=sys.argv[sys.argv.index('--file')+1]
@@ -66,12 +75,22 @@ def remember(key,v):
     if v:prefs[key]=[v]+[x for x in prefs[key] if x!=v][:7]
 
 
+def usable_presets():
+    # Keep malformed entries on disk so unrelated preference changes cannot erase them.
+    result={}
+    for name,options in prefs['presets'].items():
+        try:validate_options(conversion(options))
+        except (TypeError,ValueError,AttributeError):continue
+        result[name]=options
+    return result
+
 def init():
     with LOCK:
         result=dict(**prefs,models=models['source'],suggestions=models,sizes=FORMATS,suffixes=SUFFIXES,root=str(ROOT),
                     available=bool(diagnosis and diagnosis['python']),portable=portable.EDITION,launchPython=str(portable.PYTHON) if portable.EDITION else sys.executable,defaultDest=defaults()['dest'],
                     choices=choices,diagnosis=diagnosis,firstSetup=first_setup,standardPrompts=defaults()['cal'])
         result['environment']=envcfg
+        result['presets']=usable_presets()
         return result
 
 def detect(data):
@@ -126,9 +145,10 @@ def preferences(data):
             if data.get('remove'):prefs['presets'].pop(name,None)
             else:
                 c=conversion(data['config'])
+                validate_options(c)
                 prefs['presets'][name]={k:c[k] for k in ('modes','balanced_profile','cal','calsteps','calsize','rows','cfg','seed')}
         persist()
-        return prefs['presets']
+        return usable_presets()
 
 def folder_of(key):
     if not re.fullmatch('[a-zA-Z0-9_-]+',key):raise ValueError('Invalid run')
@@ -138,15 +158,20 @@ def folder_of(key):
 
 def history():
     items=[]
-    for path in sorted(RUNS.glob('*/config.json'),key=lambda p:p.stat().st_mtime,reverse=True):
+    entries=[]
+    for path in RUNS.glob('*/config.json'):
+        try:entries.append((path.stat().st_mtime,path))
+        except OSError:continue
+    for modified,path in sorted(entries,reverse=True):
         try:
             folder=folder_of(path.parent.name)
             c=normalize(portable.map_paths(read_json(path),portable.unpack))
             has=(folder/'results.json').is_file()
             state=read_json(folder/'state.json') if (folder/'state.json').is_file() else {}
+            if not isinstance(state,dict) or not isinstance(state.get('state',''),str):continue
             layers=folder/'layers.json'
             items.append(dict(id=folder.name,source=Path(c['source']).name,modes=c['modes'],action=c['action'],
-                time=time.strftime('%Y/%m/%d %H:%M',time.localtime(path.stat().st_mtime)),report=has,images=c['images'],
+                time=time.strftime('%Y/%m/%d %H:%M',time.localtime(modified)),report=has,images=c['images'],
                 conversion_seconds=state.get('conversion_seconds'),
                 state=state.get('state','done' if has else 'unknown'),folder=str(folder),quality=state.get('quality',''),
                 layers=list(read_json(layers)) if layers.is_file() else [],cleanup=(folder/'cleanup.json').is_file(),
@@ -288,16 +313,44 @@ def locate(data):
         return ''
     return next(iter(matches.values()))
 
+def reserved(outputs):
+    return any(job['outputs'] & outputs for job in pending+([current] if active() else []))
+
+def saved_file(mode,path,source):
+    try:
+        return (source,stamp(source),stamp(path))==saved_outputs.get((mode,path))
+    except OSError:
+        return False
+
+# Only remember writes observed in this session. Never grant overwrite permission.
+saved_outputs={}
+
 def check(c):
     try:
         selected=diagnosis
         info=plan(c,native=bool(selected and not selected['config']['comfy']))
+        outputs={p.resolve() for p in paths(c).values()}
+        with LOCK:
+            if reserved(outputs):
+                return dict(info,reserved=True)
         runtime=environment.require(c,info,selected)
         info.update(memory=runtime['memory'],device=runtime['device'],card=runtime['card'])
         return info
     except (ValueError,KeyError,TypeError,OSError) as e:
         # Still show the size preview for recoverable problems such as an occupied name.
         summary=plan(c,check=False)
+        if isinstance(e,FileExistsError):
+            conflicts=[]
+            with LOCK:
+                for mode,path in paths(c).items():
+                    entry=summary['files'][mode]
+                    if not entry['exists']:continue
+                    if saved_file(mode,path,Path(c['source'])):entry['saved']=True
+                    else:conflicts.append(str(path))
+            if conflicts:summary['problem']='Already exists / 同名ファイルがあります '+', '.join(conflicts)
+            elif any(f.get('saved') for f in summary['files'].values()):summary['saved']=True
+            else:summary['problem']=str(e)
+            return summary
         summary['problem']=str(e)
         return summary
 
@@ -344,6 +397,10 @@ def execute(job):
     run=job['folder']
     prog=job['progress']
     try:
+        source=Path(job['c']['source'])
+        original=stamp(source)
+        outputs=paths(job['c'])
+        written={}
         run.mkdir(parents=True,exist_ok=True)
         rt=job['runtime']
         write_json(run/'config.json',portable.map_paths({**export_options(job['c']),'runtime':rt},portable.pack))
@@ -377,7 +434,13 @@ def execute(job):
                     log.flush()
                     if line.startswith('@['):
                         try:
-                            with LOCK:prog.update(json.loads(line[1:]))
+                            event=json.loads(line[1:])
+                            with LOCK:prog.update(event)
+                            if event[0]=='save' and isinstance(event[3],str):
+                                for mode,path in outputs.items():
+                                    if path.name==event[3]:
+                                        try:written[mode,path]=(source,original,stamp(path))
+                                        except OSError:pass
                         except (TypeError,ValueError):pass
                 code=proc.wait()
                 with LOCK:
@@ -392,6 +455,8 @@ def execute(job):
         if prog.event[0] not in ('done','error','cancelled'):prog.update(['error',0,1,str(run/'job.log')])
         write_json(run/'state.json',dict(state=prog.event[0],elapsed=prog.snapshot()['elapsed'],
                                          conversion_seconds=prog.conversion_seconds))
+        if prog.event[0]=='done':
+            with LOCK:saved_outputs.update(written)
     except Exception as e:
         prog.update(['error',0,1,str(e)])
         if run.is_dir():
@@ -413,8 +478,7 @@ def start(values):
     with LOCK:
         if shutting_down:raise ValueError('Closing / 終了処理中です')
         outputs={p.resolve() for p in paths(c).values()}
-        for other in pending+([current] if active() else []):
-            if other['outputs'] & outputs:raise ValueError('Already queued / 同じ保存先がすでに予約されています')
+        if reserved(outputs):raise ValueError('Already queued / 同じ保存先がすでに予約されています')
         uid=datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
         prefs['config']=export_options(c)
         remember('recent',c['source'])

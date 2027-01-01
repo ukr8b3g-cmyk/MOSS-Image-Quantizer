@@ -55,6 +55,7 @@ def analyze(path,scores=None):
                 a,b=offsets(w)
                 params=spec.get('params',{})
                 layers.append(dict(index=i,kind=kind,format=fmt,storage=dtype,bytes=b-a+extras[key],
+                    convrot=spec.get('convrot'),per_row=spec.get('per_row',True),
                     rotation=spec.get('convrot_groupsize',params.get('convrot_groupsize')),
                     group=spec.get('group_size',params.get('group_size')),
                     score=scores[i] if kind=='o' and scores and len(scores)==42 else None))

@@ -64,6 +64,8 @@ class PortableTests(unittest.TestCase):
             self.assertFalse(pp.unpack('portable://'+self.home.as_posix()))
         with patch.object(pp, 'volume_id', return_value='1234'):
             self.assertFalse(pp.unpack(ref))
+            restored=pp.restore(dict(source=pp.unpack(ref),name='old',output_names={'hq':'old-hq'}))
+            self.assertEqual((restored['name'],restored['output_names']),('',{}))
 
     def test_destination_saved_without_conversion_and_falls_back(self):
         settings = self.home/'settings.json'

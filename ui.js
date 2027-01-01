@@ -79,7 +79,7 @@ const alertUser=e=>{put('notice',e.message||String(e));$('notice').hidden=false;
 const phases={
  profile:'Balanced の保護層|Balanced layer protection',identify:'元モデルを照合中|Identifying source',start:'準備中|Starting',check:'入力を確認中|Checking input',wait:'GPU の空き待ち|Waiting for GPU',init:'環境を準備中|Initializing',text:'プロンプトを処理中|Encoding prompts',load:'モデルを読み込み中|Loading model',analyze:'層の構成を記録中|Recording layers',cal:'キャリブレーション中|Calibrating',rank:'感度を測定中|Measuring sensitivity',quant:'量子化中|Quantizing',save:'保存中|Saving',cleanup:'一時モデルを削除中|Removing temporary models',error:'失敗|Failed',cancelled:'中止しました|Cancelled',done:'完了|Complete',running:'実行中|Running',unknown:'未完了|Incomplete'}
 const kinds={
- hq:['INT8 HQ','GPTQ で誤差を補正|GPTQ error compensation'],
+ hq:['INT8 HQ','全168投影を INT8・GPTQ 補正|168 INT8 projections · GPTQ'],
  quality:['INT8 Quality','出力投影42層を BF16 で保持|Keep 42 attention outputs in BF16'],
  int8:['INT8 ConvRot','行単位スケール・最近傍丸め|Per-row scaling · nearest rounding'],
  fp8:['FP8','E4M3・テンソル単位スケール|E4M3 · per-tensor scaling'],
@@ -268,6 +268,7 @@ function refresh(){
  nameFields(c)
  availability()
  plans=null;$('go').disabled=true;$('notice').hidden=true;$('warning').hidden=true
+ $('outputStatus').hidden=$('recheck').hidden=true
  for(const k in fields)$(k).title=$(k).value
  put('sourceName',base(c.source)||tr('モデルをドロップ|Drop a model here'))
  if(!c.source)put('facts',tr('BF16 の safetensors をドロップできます|Drop a BF16 safetensors file'))
@@ -301,8 +302,17 @@ function refresh(){
    if(ticket!==sequence)return
    put('facts','MOSS-Image · BF16 · 42 '+tr('ブロック|blocks')+' · '+fmt(d.size/1e9)+' GB · '+tr('ドロップで変更|Drop to replace'))
    summary(c,d)
+   $('recheck').hidden=!Object.values(d.files).some(f=>f.exists)
    if(d.problem){
     throw Error(d.problem)
+   }
+   if(d.saved||d.reserved){
+    const message=d.reserved?'実行中または待機中の保存先です。別の保存名か保存先を指定してください。|This output is already running or queued. Choose a different name or destination.'
+     :Object.values(d.files).every(f=>f.saved)?'正常に保存しました。再変換するには保存名か保存先を変更してください。|Saved successfully. Change the file name or destination to convert again.'
+     :'今回保存した形式の選択を外すか、保存名を変更してください。|Deselect the saved formats or change their file names.'
+    put('outputStatus',tr(message))
+    $('outputStatus').hidden=false
+    return
    }
    plans=d;$('go').disabled=pending||disconnected
   }catch(e){if(ticket===sequence){
@@ -315,7 +325,8 @@ function summary(c,d){
  $('estimate').classList.remove('checking')
  $('estimate').hidden=!c.modes.length
  const size=d.size/1e9
- put('estimateLabel',tr('保存するモデルの容量|Models to save'))
+ const complete=d.saved&&Object.values(d.files).every(f=>f.saved)
+ put('estimateLabel',tr(complete?'保存したモデルの容量（目安）|Saved models (estimate)':'保存するモデルの容量|Models to save'))
  put('amount',d.keep.toFixed(2)+' GB')
  const reduction=100*(1-d.keep/size)
  put('saving',reduction>0?reduction.toFixed(1)+tr('% 削減|% smaller'):'')
@@ -325,10 +336,11 @@ function summary(c,d){
  for(const [k,f] of Object.entries(d.files)){
   const item=el('div','','file'),r=el('div','','row')
   r.append(el('b',names(k)+(k==='balanced'?' · '+profileLabel(c.balanced_profile):'')),el('span',f.size.toFixed(2)+' GB'))
-  item.append(r,el('small',f.name+(f.exists?tr('（既存）| (existing)'):'')))
+  item.append(r,el('small',f.name+(f.saved?tr('（今回保存）| (saved)'):f.exists?tr('（既存）| (existing)'):'')))
   $('files').append(item)
  }
- $('disk').replaceChildren(metric(tr('必要な空き容量|Space required'),fmt(d.keep)+' GB'),metric(tr('ドライブの空き|Available'),fmt(d.free/1e9)+' GB'))
+ $('disk').replaceChildren(metric(tr('ドライブの空き|Available'),fmt(d.free/1e9)+' GB'))
+ if(!complete)$('disk').prepend(metric(tr('必要な空き容量|Space required'),fmt(d.keep)+' GB'))
  if(d.memory)$('disk').append(metric(tr('必要な空き VRAM（目安）|Est. free VRAM needed'),fmt(d.memory/1024)+' GiB'))
  if(d.device==='cpu')$('disk').append(metric(tr('処理デバイス|Device'),'CPU'))
 }
@@ -435,12 +447,13 @@ async function poll(){
   if(disconnected){disconnected=false;$('connection').hidden=true;refresh()}
   const ended=last.active&&(!s.active||last.id!==s.id)
   const changed=last.id!==s.id
+  const queueChanged=(last.queue||[]).map(j=>j.id).join()!==(s.queue||[]).map(j=>j.id).join()
   if(ended&&$('notify').checked&&window.Notification?.permission==='granted'){
    try{new Notification('MOSS Image Quantizer',{body:last.name+' · '+(changed?tr('処理終了|Job finished'):tr(phases[s.event[0]]||s.event[0]))})}catch{}
   }
   last=s;drawProgress(s)
   document.title=(s.active?s.percent+'% · ':'')+'MOSS Image Quantizer'
-  if(ended||changed){if(view==='history')loadHistory();refresh()}
+  if(ended||changed||queueChanged){if(view==='history')loadHistory();refresh()}
  }catch(e){if(!disconnected&&!closing)alertUser(e)}
  finally{if(!closing&&version===statusVersion)timer=setTimeout(poll,disconnected?4000:last.active?750:!last.gpu?650:4000)}
 }
@@ -619,6 +632,8 @@ async function setup(){
  $('toggleSource').onclick=()=>{$('sourceField').hidden=!$('sourceField').hidden;if(!$('sourceField').hidden)$('source').focus();refresh()}
  $('openDest').onclick=guard(()=>api('open',{path:$('dest').value}))
  $('go').onclick=guard(start)
+ $('recheck').onclick=refresh
+ window.addEventListener('focus',()=>{if(!$('recheck').hidden)refresh()})
  $('forceStop').onclick=guard(()=>control({op:'force',id:last.id}))
  $('cancel').onclick=guard(()=>control({op:'cancel',id:last.id}))
  $('hold').onclick=guard(()=>control({op:'hold',paused:!last.paused}))

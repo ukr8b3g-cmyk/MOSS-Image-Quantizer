@@ -4,7 +4,7 @@
 
 **A portable Windows desktop app for MOSS-Image.** Drop in a Base, SFT or compatible merged BF16 checkpoint and create a smaller `.safetensors` file. The original stays intact. A 10.16 GB official checkpoint becomes about **5.41 GB with INT8 HQ** or **4.14 GB with Compact**.
 
-**[Download Portable v1.2.3 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.3)
+**[Download Portable v1.2.4 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.4/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.4/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.4)
 
 One ZIP for CPU and NVIDIA. Python, PyTorch and the standard calibration prompts are included. You supply the [MOSS-Image BF16 model](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models). With the standard prompts, all six formats work without a separate ComfyUI, ctq or Qwen installation.
 
@@ -18,6 +18,8 @@ One ZIP for CPU and NVIDIA. Python, PyTorch and the standard calibration prompts
 2. Drag a BF16 file from Explorer onto **Input model**, or select **Browse**. You can leave the file in your existing model folder.
 3. Choose a format. Start with **INT8 HQ** on a compatible NVIDIA GPU or **INT8 ConvRot** on CPU. **Advanced** opens calibration settings in a separate dialog.
 4. Choose **Destination**. Edit each **File name** as needed. **Auto name** restores the suggested name for that row. Check the names in **Output summary**. Select **Convert** and wait for **Complete**. Existing files are never overwritten.
+
+The summary marks files saved during the current session as **saved**. Change the name or destination to convert again. After moving a file, click **Check destination again**.
 
 The default folder is `output` next to the EXE. The app remembers your last folder and returns to `output` if that folder is unavailable. An SSD or hard drive is recommended. USB flash drives can take longer.
 
@@ -67,6 +69,8 @@ For HQ, Quality, Balanced and Compact, the app samples 168 projections using fou
 ![Calibration settings](docs/ui/convert-en.png)
 
 ### Layer analysis
+
+**HQ is a preset name in this app.** It uses GPTQ on all 168 projections at the same size as regular INT8 ConvRot. Quality uses GPTQ on 126 projections and retains all 42 attention outputs in BF16. Which tracks BF16 more closely depends on the checkpoint and generation settings.
 
 Read `moss_format` for the model format and `counts` for the number of projections at each precision. INT8 Quality uses 126 INT8 and 42 BF16 projections. INT8 HQ uses 168 INT8 projections. Through v1.2.2, `hq` in `counts` referred to the method used on individual projections. Use `preset` to identify the format of older models.
 
@@ -128,7 +132,7 @@ In the **Base** row, compare the shape of the spout and the knob on the lid acro
 
 **MOSS-Image 専用の Windows デスクトップアプリです。** 公式 Base・SFT や互換マージの BF16 モデルを選ぶと、元のファイルを残したまま、小さな `.safetensors` を作れます。公式モデルの約 10.16 GB が、**INT8 HQ で約 5.41 GB、Compact で約 4.14 GB** になります。
 
-**[Windows x64 ポータブル版 v1.2.3 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.3)
+**[Windows x64 ポータブル版 v1.2.4 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.4/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.4/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.4)
 
 CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロンプトの処理済みデータを同梱しています。別途用意するのは [MOSS-Image の BF16 モデル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) です。標準設定なら全6形式で ComfyUI、ctq、Qwen の追加インストールは不要です。
 
@@ -142,6 +146,8 @@ CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロン�
 2. エクスプローラーから **入力モデル** に BF16 ファイルをドロップするか、**参照** で選びます。モデルは普段のフォルダーに置いたままで使えます。
 3. **量子化形式** を選びます。初めてなら対応 GPU では **INT8 HQ**、CPU では **INT8 ConvRot** がおすすめです。キャリブレーションの条件は **詳細設定** で別画面に開きます。
 4. **保存先** を選びます。**保存名** は形式ごとに編集でき、**自動命名** でその行だけ元の候補に戻せます。右側の **出力の確認** でファイル名を確認します。**変換開始** を押し、**完了** が表示されるまで待ちます。既存ファイルは上書きしません。
+
+変換後、同じ起動中に保存したファイルには **今回保存** と表示します。再変換するには保存名か保存先を変更します。ファイルを移動した場合は **保存先を再確認** を押してください。
 
 既定の保存先は EXE と同じ場所にある `output` です。変更したフォルダーを記憶し、次回見つからなければ `output` に戻ります。保存先は SSD または HDD を推奨します。USB メモリでは時間がかかることがあります。
 
@@ -191,6 +197,8 @@ HQ・Quality・Balanced・Compact では、標準の4文を使って、変換対
 ![詳細設定でキャリブレーションの条件を確認](docs/ui/convert-ja.png)
 
 ### モデル分析
+
+**HQ はこのアプリのプリセット名です。** 通常の INT8 ConvRot と同じ容量で、全168か所に GPTQ 補正を行います。Quality は同じ補正を126か所に行い、出力投影42か所を BF16 のまま残します。どちらが元画像に近いかはモデルや生成条件によって変わります。
 
 モデル全体の形式は `moss_format`、精度別の投影層の数は `counts` に記録します。INT8 Quality では INT8 が126か所、BF16 が42か所です。INT8 HQ では168か所すべてが INT8 です。v1.2.2 以前の `counts` にある `hq` は層ごとの処理方式です。従来のモデルは `preset` で形式を確認できます。
 

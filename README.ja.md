@@ -8,7 +8,7 @@ Windows で MOSS-Image の BF16 モデルを小さなファイルに変換しま
 
 ## MOSS Image Quantizer Portable の使い方
 
-**[Windows x64 ポータブル版 v1.2.3 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.3)
+**[Windows x64 ポータブル版 v1.2.4 をダウンロード（2.10 GB）](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.4/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.4/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [リリース情報](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.4)
 
 CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロンプトの処理済みデータを同梱しています。別途用意するのは [MOSS-Image の BF16 モデル](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models) です。標準設定なら全6形式で ComfyUI、ctq、Qwen の追加インストールは不要です。
 
@@ -20,6 +20,8 @@ CPU と NVIDIA GPU に共通の ZIP です。Python、PyTorch、標準プロン�
 2. エクスプローラーから **入力モデル** に BF16 ファイルをドロップするか、**参照** で選びます。モデルは普段のフォルダーに置いたままで使えます。
 3. **量子化形式** を選びます。初めてなら対応 GPU では **INT8 HQ**、CPU では **INT8 ConvRot** がおすすめです。キャリブレーションの条件は **詳細設定** で別画面に開きます。
 4. **保存先** を選びます。**保存名** は形式ごとに編集でき、**自動命名** でその行だけ元の候補に戻せます。右側の **出力の確認** でファイル名を確認します。**変換開始** を押し、**完了** が表示されるまで待ちます。既存ファイルは上書きしません。
+
+変換後、同じ起動中に保存したファイルには **今回保存** と表示します。再変換するには保存名か保存先を変更します。ファイルを移動した場合は **保存先を再確認** を押してください。
 
 既定の保存先は EXE と同じ場所にある `output` です。変更したフォルダーを記憶し、次回見つからなければ `output` に戻ります。保存先は SSD または HDD を推奨します。USB メモリでは時間がかかることがあります。
 
@@ -157,6 +159,8 @@ HQ はキャリブレーション中の序盤・中盤・終盤から各線形�
 旧版の設定とプリセットは「自動」で開きます。旧版で感度測定をオフにしていたマージモデルに同じ配分を使うには **Base** を選びます。
 
 ## 再現性とモデルの識別
+
+**HQ はこのアプリのプリセット名です。** 通常の INT8 ConvRot と同じ容量で、全168か所に GPTQ 補正を行います。Quality は同じ補正を126か所に行い、出力投影42か所を BF16 のまま残します。どちらが元画像に近いかはモデルや生成条件によって変わります。
 
 モデル全体の形式は `moss_format`、精度別の投影層の数は `counts` に記録します。INT8 Quality では INT8 が126か所、BF16 が42か所です。INT8 HQ では168か所すべてが INT8 です。v1.2.2 以前の `counts` にある `hq` は層ごとの処理方式です。従来のモデルは `preset` で形式を確認できます。
 

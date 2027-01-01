@@ -47,15 +47,24 @@ def paths(c):
             name=re.sub(r'\.safetensors$','',name,flags=re.I)
         else:
             name=prefix+'-'+SUFFIXES[k]
-        if not re.fullmatch(r'[^<>:"/\\|?*\x00-\x1f]+',name) or name.endswith((' ','.')) or Path(name).is_reserved():
+        if (not re.fullmatch(r'[^<>:"/\\|?*\x00-\x1f]+',name) or name.endswith((' ','.')) or
+                len((name+'.safetensors').encode('utf-16-le'))>510 or
+                (os.path.isreserved(name) if hasattr(os.path,'isreserved') else Path(name).is_reserved())):
             raise ValueError('Invalid output name / 保存名が無効です')
         files[k]=root/(name+'.safetensors')
     if len({p.name.casefold() for p in files.values()})!=len(files):
         raise ValueError('Use distinct file names / 形式ごとに異なる保存名を指定してください')
     return files
 def normalize(values):
+    if not isinstance(values,dict):raise ValueError('Invalid settings / 設定を確認してください')
     c=defaults()
     c.update({k:v for k,v in values.items() if k in c})
+    if not isinstance(c['modes'],list) or not all(isinstance(k,str) and k in FORMATS for k in c['modes']):
+        raise ValueError('Invalid formats / 形式を確認してください')
+    if not all(isinstance(c[key],str) for key in ('name','source','dest','te','vae','baseline')):
+        raise ValueError('Invalid path / ファイルの場所を確認してください')
+    if not isinstance(c['cal'],list) or not all(isinstance(s,str) for s in c['cal']):
+        raise ValueError('Invalid prompts / キャリブレーション用のプロンプトを確認してください')
     if not isinstance(c['output_names'],dict) or not all(k in SUFFIXES and isinstance(v,str) for k,v in c['output_names'].items()):
         raise ValueError('Invalid output names / 保存名が無効です')
     if c['balanced_profile'] not in ('auto','base','sft'):
@@ -89,7 +98,7 @@ def conversion(values,*,history=False):
     return normalize(export_options(values))
 
 def validate(c,existing=False,*,native=False):
-    if not c['modes'] or len(set(c['modes']))!=len(c['modes']) or not set(c['modes'])<=FORMATS.keys(): raise ValueError('Select output / 形式を選択してください')
+    validate_options(c,existing)
     if not Path(c['dest']).is_absolute(): raise ValueError('Absolute path required / 保存先は絶対パスで指定してください')
     for field in ('source', 'te','vae','baseline'):
         if field=='baseline' and (not c['compare'] or not c[field]):continue
@@ -101,6 +110,12 @@ def validate(c,existing=False,*,native=False):
                      'vae':('FLUX.2 VAE','FLUX.2 VAE'),'baseline':('INT8 reference','比較用 INT8'),
                      'source':('BF16 source','BF16 入力モデル')}[field]
             raise ValueError(f'Select the {name} / {ja}を選択してください')
+    for p in paths(c).values():
+        if existing and not p.is_file():raise FileNotFoundError(f'Existing file required / 既存のモデルが見つかりません {p}')
+        if not existing and c['action']!='compare' and os.path.lexists(p):raise FileExistsError(f'Already exists / 同名ファイルがあります {p}')
+
+def validate_options(c,existing=False):
+    if not c['modes'] or len(set(c['modes']))!=len(c['modes']) or not set(c['modes'])<=FORMATS.keys(): raise ValueError('Select output / 形式を選択してください')
     needs_cal=not existing and bool(set(c['modes'])-{'int8','fp8'})
     if c['compare']:
         if c['include_ctq'] and not c['baseline'] and (type(c['ctq_seed']) is not int or not 0<=c['ctq_seed']<=4294967295):
@@ -110,7 +125,7 @@ def validate(c,existing=False,*,native=False):
     keys=(['steps','size'] if c['compare'] else [])+(['calsteps','rows','calsize'] if needs_cal else [])
     if c['compare'] or needs_cal:
         keys.append('seed')
-        if not isinstance(c['cfg'],(int,float)) or not 0<c['cfg']<float('inf'):raise ValueError('CFG must be positive / CFG は 0 より大きい値にしてください')
+        if type(c['cfg']) not in (int,float) or not 0<c['cfg']<float('inf'):raise ValueError('CFG must be positive / CFG は 0 より大きい値にしてください')
     labels={'calsteps':'キャリブレーションのステップ','rows':'抽出行数','calsize':'キャリブレーションの解像度','size':'比較の解像度','steps':'比較のステップ','seed':'シード'}
     for k in keys:
         minimum=0 if k=='seed' else 1
@@ -124,6 +139,3 @@ def validate(c,existing=False,*,native=False):
         if not isinstance(c[field],list) or not c[field] or not all(isinstance(x,str) and x.strip() for x in c[field]):
             if field=='tests':raise ValueError('Enter a comparison prompt / 比較用のプロンプトを入力してください')
             raise ValueError('Enter a calibration prompt / キャリブレーション用のプロンプトを入力してください')
-    for p in paths(c).values():
-        if existing and not p.is_file():raise FileNotFoundError(f'Existing file required / 既存のモデルが見つかりません {p}')
-        if not existing and c['action']!='compare' and os.path.lexists(p):raise FileExistsError(f'Already exists / 同名ファイルがあります {p}')

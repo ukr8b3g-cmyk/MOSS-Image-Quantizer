@@ -8,7 +8,7 @@ Convert MOSS-Image BF16 checkpoints on Windows, including compatible merges. Wit
 
 ## MOSS Image Quantizer Portable
 
-**[Download Portable v1.2.3 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.3/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.3)
+**[Download Portable v1.2.4 for Windows x64 · 2.10 GB](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.4/MOSS-Image-Quantizer-Portable-Windows-x64.zip)** · [SHA-256](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/download/v1.2.4/MOSS-Image-Quantizer-Portable-Windows-x64.zip.sha256) · [Release notes](https://github.com/ukr8b3g-cmyk/MOSS-Image-Quantizer/releases/tag/v1.2.4)
 
 One ZIP for CPU and NVIDIA. Python, PyTorch and the standard calibration prompts are included. You supply the [MOSS-Image BF16 model](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/diffusion_models). With the standard prompts, all six formats work without a separate ComfyUI, ctq or Qwen installation.
 
@@ -20,6 +20,8 @@ One ZIP for CPU and NVIDIA. Python, PyTorch and the standard calibration prompts
 2. Drag a BF16 file from Explorer onto **Input model**, or select **Browse**. You can leave the file in your existing model folder.
 3. Choose a format. Start with **INT8 HQ** on a compatible NVIDIA GPU or **INT8 ConvRot** on CPU. **Advanced** opens calibration settings in a separate dialog.
 4. Choose **Destination**. Edit each **File name** as needed. **Auto name** restores the suggested name for that row. Check the names in **Output summary**. Select **Convert** and wait for **Complete**. Existing files are never overwritten.
+
+The summary marks files saved during the current session as **saved**. Change the name or destination to convert again. After moving a file, click **Check destination again**.
 
 The default folder is `output` next to the EXE. The app remembers your last folder and returns to `output` if that folder is unavailable. An SSD or hard drive is recommended. USB flash drives can take longer.
 
@@ -156,6 +158,8 @@ Only **W6A8 Balanced** shows these controls. They select the 12 attention output
 Manual selection skips sensitivity testing. All three settings still require GPTQ calibration. Older settings and presets open in Auto. Select Base to reproduce the earlier fixed allocation for a merge with sensitivity testing disabled.
 
 ## Reproducibility
+
+**HQ is a preset name in this app.** It uses GPTQ on all 168 projections at the same size as regular INT8 ConvRot. Quality uses GPTQ on 126 projections and retains all 42 attention outputs in BF16. Which tracks BF16 more closely depends on the checkpoint and generation settings.
 
 Read `moss_format` for the model format and `counts` for the number of projections at each precision. INT8 Quality uses 126 INT8 and 42 BF16 projections. INT8 HQ uses 168 INT8 projections. Through v1.2.2, `hq` in `counts` referred to the method used on individual projections. Use `preset` to identify the format of older models.
 

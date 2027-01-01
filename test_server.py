@@ -40,6 +40,12 @@ def main(folder):
     app.RUNS=folder/'runs'
     app.DATA=folder/'preferences.json'
     app.prefs['config']=c
+    from proof import stamp
+    source=folder/'moss_image_sft_bf16.safetensors'
+    recent=Path(c['dest'])/'recent-output.safetensors'
+    recent.write_bytes(b'saved')
+    app.saved_outputs['hq',recent]=(source,stamp(source),stamp(recent))
+    (recent.parent/'older-output.safetensors').write_bytes(b'older')
     app.gpu.get=lambda *a:dict(CARD)
     record=app.RUNS/'base'
     record.mkdir(parents=True)

@@ -8,6 +8,8 @@ Python、ComfyUI、ctq のインストールは不要です。初回診断中も
 入力モデルにファイルをドロップし、形式と保存先を選んで「変換開始」を押します。
 保存名は形式ごとに編集できます。「自動命名」を押すと、その行だけ入力モデル名と形式から付けた名前に戻ります。
 例　moss_image_sft-INT8-HQ.safetensors、moss_image_sft-INT8-Quality.safetensors
+完了後は「今回保存」と表示します。再変換する場合は保存名か保存先を変更してください。ファイルを移動した場合は「保存先を再確認」を押してください。
+HQ は全168投影に GPTQ 補正を使う本アプリの名称です。画質の順位を示すものではありません。
 モデルの形式は moss_format、投影層の精度別の内訳は counts に記録します。INT8 Quality は INT8 が126か所、BF16 が42か所です。
 キャリブレーションの設定は「量子化形式 → 詳細設定」で変更できます。
 MOSS-Image 専用です。Base、SFT または互換マージの BF16 ファイルを別途ご用意ください。
@@ -33,6 +35,8 @@ The desktop window uses Microsoft Edge WebView2 Runtime. Launch.cmd opens the br
 Python and the built-in prompts are included. ComfyUI and ctq are optional.
 Drop the checkpoint onto Input model, choose a format and destination, then click Convert.
 Edit the file name for each format. Auto name restores just that row, for example moss_image_sft-INT8-HQ.safetensors.
+After saving, change the name or destination to convert again. If you move the file, click Check destination again.
+HQ is this app's preset for GPTQ compensation on all 168 projections. It does not guarantee the highest image quality.
 Model metadata uses moss_format for the format name and counts for projection precision. INT8 Quality keeps 42 of 168 projections in BF16 and stores 126 in INT8.
 Use Formats > Advanced to adjust calibration.
 Select a MOSS-Image Base, SFT or compatible merged BF16 checkpoint. No weights are included.

@@ -25,6 +25,7 @@ def protected_layers(strategy,scores):
     return sorted(range(42),key=scores.__getitem__,reverse=True)[:12]
 
 def mode_for(mode,i,kind,protect):
+    if mode not in SUFFIXES:raise ValueError('Unknown format / 不明な量子化形式です')
     if mode=='quality' and kind=='o':return 'bf16'
     if mode=='balanced' and kind=='o' and i in protect:return 'bf16'
     if mode=='balanced' and kind=='ffn_up_gate':return 'w6'
@@ -65,13 +66,17 @@ def verify_candidate(path,mode):
         n,k=SHAPES[layer['kind']]
         valid=(layer['format'],layer['storage'])==expected
         if fmt in ('int8','hq'):
-            valid&=layer['rotation']==256 and h.get(key+'weight_scale',{}).get('shape') in ([n,1],[n])
+            scale=h.get(key+'weight_scale',{})
+            valid&=(layer['convrot'] is True and layer['per_row'] is True and layer['rotation']==256
+                    and scale.get('shape') in ([n,1],[n]) and scale.get('dtype') in ('F32','F16','BF16'))
         elif fmt in ('w4','w6'):
             bits,group=(4,32) if fmt=='w4' else (6,64)
             valid&=layer['rotation']==256 and layer['group']==group and h[key+'weight']['shape']==[n,k*bits//8]
             valid&=h.get(key+'weight_s_channel',{}).get('shape')==[n] and h.get(key+'weight_s_rel',{}).get('shape')==[n,k//group]
             if fmt=='w4':valid&=h.get(key+'weight_codebook',{}).get('shape')==[16]
-        elif fmt=='fp8':valid&=h.get(key+'weight_scale',{}).get('shape') in ([],[1])
+        elif fmt=='fp8':
+            scale=h.get(key+'weight_scale',{})
+            valid&=scale.get('shape') in ([],[1]) and scale.get('dtype') in ('F32','F16','BF16')
         if not valid:
             raise ValueError(f'Layer format mismatch / 層の形式が異なります {layer["index"]} {layer["kind"]}')
     return data
